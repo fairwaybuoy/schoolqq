@@ -5,6 +5,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+import shutil
 from contextlib import contextmanager
 from pathlib import PureWindowsPath
 from tempfile import TemporaryFile
@@ -76,10 +77,20 @@ def prepare_runtime(bundled, local):
     with install_lock(directory / '.install.lock'):
         if marker.is_file() and marker.read_text(encoding='ascii') == SHA256 and has_runtime(directory):
             return directory
-        print('首次使用，正在从 NapCat 上游下载 QQ 和登录组件（约 124 MB）。', flush=True)
+        packaged = bundled / 'runtime.zip'
         try:
             with TemporaryFile(dir=directory) as archive:
-                download(archive)
+                if packaged.is_file():
+                    print('首次使用，正在安装随包提供的登录组件。', flush=True)
+                    with packaged.open('rb') as source:
+                        if hashlib.file_digest(source, 'sha256').hexdigest() != SHA256:
+                            raise RuntimeError('随包登录组件校验失败，请重新解压完整包。')
+                        source.seek(0)
+                        shutil.copyfileobj(source, archive)
+                    archive.seek(0)
+                else:
+                    print('首次使用，正在从 NapCat 上游下载 QQ 和登录组件（约 124 MB）。', flush=True)
+                    download(archive)
                 print('正在准备扫码登录…', flush=True)
                 with zipfile.ZipFile(archive) as bundle:
                     for entry in bundle.infolist():

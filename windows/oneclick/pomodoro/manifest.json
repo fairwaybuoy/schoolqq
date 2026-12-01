@@ -1,0 +1,7 @@
+{
+  "id": "pomodoro",
+  "name": "番茄钟",
+  "description": "专注与休息计时。",
+  "version": "1.0.0",
+  "api": 1
+}

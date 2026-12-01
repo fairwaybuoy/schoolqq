@@ -6,6 +6,7 @@
   <title>QQ群比赛与日程</title>
   <link rel="stylesheet" href="/assets/style.css">
   <script src="/assets/app.js" defer></script>
+  <script src="/assets/components.js" defer></script>
 </head>
 <body>
   <header class="top">
@@ -14,7 +15,12 @@
       <button id="stop" class="subtle" type="button">退出程序</button>
     </div>
   </header>
-  <main class="shell">
+  <nav class="shell component-nav" aria-label="应用组件">
+    <button id="open-qq" type="button" aria-current="page">QQ 通知</button>
+    <span id="component-shortcuts"></span>
+    <button id="manage-components" type="button">组件管理</button>
+  </nav>
+  <main class="shell" id="qq-view">
     <nav aria-label="当前步骤" class="steps">
       <span id="step-login">扫码登录</span><span id="step-groups">选择群聊</span><span id="step-results">查看结果</span>
     </nav>
@@ -102,6 +108,39 @@
       <p class="course-note quiet">课程表功能待开发。</p>
     </section>
   </main>
+
+  <main class="shell component-screen" id="component-manager" hidden>
+    <div class="section-title">
+      <h1 id="manager-title" tabindex="-1">组件管理</h1>
+      <button type="button" class="primary" id="import-component">导入组件</button>
+      <input id="component-file" type="file" accept=".schoolqq,.zip" hidden>
+    </div>
+    <p id="component-message" role="status" hidden></p>
+    <div id="component-catalog" class="surface component-catalog">
+      <div class="component-row"><strong>QQ 通知</strong><span class="quiet">内置</span></div>
+      <div id="installed-components"></div>
+      <div class="component-row"><strong>课程表导入</strong><span class="quiet">待开发</span></div>
+    </div>
+  </main>
+
+  <main class="shell component-screen" id="component-view" hidden>
+    <div class="section-title">
+      <h1 id="component-title" tabindex="-1"></h1>
+      <button id="component-return" class="secondary" type="button">组件管理</button>
+    </div>
+    <iframe id="component-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="组件页面"></iframe>
+  </main>
+
+  <dialog id="component-confirm" aria-labelledby="component-confirm-title">
+    <form method="dialog">
+      <h2 id="component-confirm-title"></h2>
+      <p id="component-confirm-text"></p>
+      <footer class="dialog-actions">
+        <button class="secondary" value="cancel">取消</button>
+        <button class="primary" id="component-confirm-ok" value="confirm"></button>
+      </footer>
+    </form>
+  </dialog>
 
   <dialog id="groups" aria-labelledby="groups-title">
     <form id="group-form">

@@ -12,6 +12,12 @@
 
 程序在本机处理所选群的消息。能查到的历史记录取决于 QQ 实际返回的范围。查看原文、日期筛选及未确认提醒的用法，请打开压缩包里的「使用说明.html」。
 
+### Windows 组件版
+
+可下载 [Windows x64 组件预览版](https://github.com/fairwaybuoy/schoolqq/releases/tag/windows-components-2026.12.01)。
+
+顶部的「组件管理」可以导入、启用、停用和卸载本机组件。已内置番茄钟。计时可暂停和继续，专注与休息时长可各自修改。课程表导入待开发。[组件开发说明](windows/oneclick/组件开发.md)
+
 ## 班讯服务版
 
 已有 Python 3.12+ 的 Windows 用户也可以通过 `windows/Start-All.cmd` 启动原有服务。[服务版使用说明](windows/使用说明.md)

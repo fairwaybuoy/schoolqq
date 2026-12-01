@@ -24,6 +24,7 @@ test('总确认跨区汇总，只提醒未确认的通知', async ({page}) => {
     if (uri === '/') return route.fulfill({path:path.join(assets,'index.html')});
     if (uri.startsWith('/assets/')) return route.fulfill({path:path.join(assets,path.basename(uri))});
     if (uri === '/api/status') return route.fulfill({json:status});
+    if (uri === '/api/components') return route.fulfill({json:[]});
     if (uri === '/api/results') return route.fulfill({json:rows});
     if (/^\/api\/results\/\d+\/decision$/.test(uri)) {
       const row = rows.find(r => r.id === uri.split('/')[3]);

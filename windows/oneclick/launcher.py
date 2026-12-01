@@ -345,8 +345,9 @@ class Decision(BaseModel):
 
 
 class Workflow:
-    def __init__(self, bridge):
+    def __init__(self, bridge, bridge_ready=None):
         self.bridge = bridge
+        self.bridge_ready = bridge_ready
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.credential = None
@@ -401,6 +402,8 @@ class Workflow:
                 return
 
     def tick(self):
+        if self.bridge_ready is not None and not self.bridge_ready.is_set():
+            return
         if self.bridge.exited():
             with self.lock:
                 self.notice = 'QQ 登录服务已退出。请关闭窗口后重新启动。'
@@ -621,7 +624,7 @@ def create_app(flow, server_token, address, shutdown):
         response.headers['Cache-Control'] = 'no-store'
         response.headers['Referrer-Policy'] = 'no-referrer'
         response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['Content-Security-Policy'] = (
+        response.headers.setdefault('Content-Security-Policy',
             "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
         )
         return response
@@ -640,7 +643,7 @@ def create_app(flow, server_token, address, shutdown):
 
     @app.get('/assets/{name}')
     def assets(name: str):
-        if name not in ('app.js', 'style.css'):
+        if name not in ('app.js', 'style.css', 'components.js'):
             raise HTTPException(404)
         return FileResponse(HERE / name)
 
@@ -731,22 +734,41 @@ def local_port():
 def main():
     if os.name != 'nt':
         raise RuntimeError('此安装包适用于 Windows x64。')
+    from windows.oneclick.components import ComponentStore, add_component_routes
     from windows.oneclick.runtime_setup import prepare_runtime
     # Per-run scratch. Do not load the user's original NapCat settings or QQ profile.
     local = Path(os.environ['LOCALAPPDATA']) / 'QQCompetitionFinder'
     local.mkdir(parents=True, exist_ok=True)
-    bundle = prepare_runtime(ASSISTANT.parent / 'napcat', local)
     with tempfile.TemporaryDirectory(prefix='session-', dir=local, ignore_cleanup_errors=True) as temp:
         with socket.socket() as listener:
             listener.bind(('127.0.0.1', 0))
             port = listener.getsockname()[1]
             address = f'127.0.0.1:{port}'
             key = secrets.token_urlsafe(32)
-            napcat = NapCat(bundle, Path(temp), local_port())
-            flow = Workflow(napcat)
+            napcat = NapCat(ASSISTANT.parent / 'napcat', Path(temp), local_port())
+            bridge_ready = threading.Event()
+            flow = Workflow(napcat, bridge_ready)
             app = create_app(flow, key, address, lambda: setattr(server, 'should_exit', True))
+            add_component_routes(app, ComponentStore(local / 'plugins.sqlite3', HERE / 'pomodoro'))
             server = uvicorn.Server(uvicorn.Config(app, host='127.0.0.1', port=port, log_level='warning', access_log=False, proxy_headers=False))
             browser_error = threading.Event()
+            starting = threading.Lock()
+
+            def start_qq():
+                try:
+                    with flow.lock:
+                        flow.notice = '正在准备 QQ 登录。'
+                    bundle = prepare_runtime(napcat.bundle, local)
+                    with starting:
+                        if not flow.stop.is_set():
+                            napcat.bundle = bundle
+                            napcat.start()
+                            bridge_ready.set()
+                except (RuntimeError, OSError) as exc:
+                    with flow.lock:
+                        flow.notice = str(exc)
+                        flow.stage = 'error'
+                    flow.stop.set()
 
             def show():
                 for _ in range(100):
@@ -759,15 +781,16 @@ def main():
                         return
                     time.sleep(.05)
             try:
-                napcat.start()
                 threading.Thread(target=show, daemon=True).start()
+                threading.Thread(target=start_qq, daemon=True).start()
                 print('QQ群比赛检索正在运行。请在自动打开的网页扫码。', flush=True)
                 server.run(sockets=[listener])
                 if browser_error.is_set():
                     raise RuntimeError('打不开浏览器。请设置默认浏览器后重新启动。')
             finally:
                 flow.stop.set()
-                napcat.close()
+                with starting:
+                    napcat.close()
 
 
 if __name__ == '__main__':

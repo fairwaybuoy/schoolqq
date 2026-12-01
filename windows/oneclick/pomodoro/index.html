@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>番茄钟</title>
+<style>
+:root{color-scheme:light;color:#1c2024;background:#fff;font:16px/1.5 system-ui,"Microsoft YaHei UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 16px}
+main{max-width:440px;margin:auto;text-align:center}
+button,input{font:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid #d9d9e0;background:#fff;color:#1c2024;padding:8px 16px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #8ec8f6;outline-offset:2px}
+button[aria-pressed=true]{background:#edf6ff;color:#0d74ce;border-color:#8ec8f6}
+#main-action{background:#0d74ce;border-color:#0d74ce;color:#fff;font-weight:650;min-width:116px}
+button:disabled{opacity:.6;cursor:default}
+#clock{font-size:clamp(48px,12vw,76px);font-weight:700;letter-spacing:-.05em;font-variant-numeric:tabular-nums;display:block;margin:16px 0}
+fieldset{border:0;padding:0;margin:24px 0 0;display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+input{width:66px;border:1px solid #d9d9e0;border-radius:9px;padding:8px;color:#1c2024}
+.buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#feedback{font-size:13px;color:#60646c;min-height:20px}
+</style>
+</head>
+<body>
+<main>
+  <div class="buttons" aria-label="模式">
+    <button type="button" id="focus-mode" aria-pressed="true">专注</button>
+    <button type="button" id="break-mode" aria-pressed="false">休息</button>
+  </div>
+  <output id="clock" role="timer" aria-label="剩余时间">25:00</output>
+  <div class="buttons">
+    <button type="button" id="main-action" disabled>开始</button>
+    <button type="button" id="reset" disabled>重置</button>
+  </div>
+  <fieldset id="settings" disabled>
+    <label>专注 <input id="focus-minutes" type="number" min="1" max="120" value="25" aria-label="专注分钟"> 分钟</label>
+    <label>休息 <input id="break-minutes" type="number" min="1" max="120" value="5" aria-label="休息分钟"> 分钟</label>
+  </fieldset>
+  <p id="feedback" role="status"></p>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const inputs = {focus:$('focus-minutes'), break:$('break-minutes')};
+const modes = {focus:$('focus-mode'), break:$('break-mode')};
+let state = {mode:'focus',focus:25,break:5,remaining:1500000,deadline:null};
+const requests = new Map();
+let counter = 0, loaded = false;
+
+window.addEventListener('message', event => {
+  if (event.source !== parent || event.data?.schoolqq !== 'result') return;
+  requests.get(event.data.id)?.(event.data);
+});
+
+function send(action,value) {
+  return new Promise((resolve,reject) => {
+    const id = String(++counter);
+    const timer = setTimeout(() => {
+      requests.delete(id);
+      reject(Error('暂时无法保存计时。'));
+    },3000);
+    requests.set(id, response => {
+      clearTimeout(timer);
+      requests.delete(id);
+      if (response.error) reject(Error(response.error));
+      else resolve(response.value);
+    });
+    parent.postMessage({schoolqq:action,id,value},'*');
+  });
+}
+
+function persist() {
+  send('save',state).catch(error => { $('feedback').textContent = error.message; });
+}
+
+function refresh() {
+  const left = state.deadline === null ? state.remaining : Math.max(0,state.deadline-Date.now());
+  if (loaded && state.deadline !== null && left === 0) {
+    const finished = state.mode === 'focus' ? '专注结束。' : '休息结束。';
+    state.remaining = 0;
+    state.deadline = null;
+    $('feedback').textContent = finished;
+    persist();
+  }
+  const seconds = Math.ceil(left/1000);
+  const display = [Math.floor(seconds/60),seconds%60].map(number => String(number).padStart(2,'0')).join(':');
+  if ($('clock').textContent !== display) $('clock').textContent = display;
+  $('main-action').textContent = state.deadline ? '暂停' : left < state[state.mode]*60000 && left > 0 ? '继续' : '开始';
+  $('main-action').disabled = !loaded;
+  $('reset').disabled = !loaded;
+  $('settings').disabled = !loaded || state.deadline !== null;
+  for (const [mode,control] of Object.entries(modes)) {
+    control.setAttribute('aria-pressed',String(state.mode === mode));
+    control.disabled = !loaded || state.deadline !== null;
+  }
+}
+
+function reset(mode = state.mode) {
+  state.mode = mode;
+  state.deadline = null;
+  state.remaining = state[mode]*60000;
+  $('feedback').textContent = '';
+  persist();
+  refresh();
+}
+
+$('main-action').addEventListener('click',() => {
+  if (state.deadline !== null) {
+    state.remaining = Math.max(0,state.deadline-Date.now());
+    state.deadline = null;
+  } else {
+    state.deadline = Date.now() + (state.remaining || state[state.mode]*60000);
+    $('feedback').textContent = '';
+  }
+  persist();
+  refresh();
+});
+$('reset').addEventListener('click',() => reset());
+for (const [mode,control] of Object.entries(modes)) control.addEventListener('click',() => reset(mode));
+for (const [mode,control] of Object.entries(inputs)) control.addEventListener('change',() => {
+  const value = control.valueAsNumber;
+  if (!Number.isInteger(value) || value < 1 || value > 120) {
+    control.value = state[mode];
+    return;
+  }
+  state[mode] = value;
+  if (state.mode === mode) reset();
+  else persist();
+});
+
+send('read').then(saved => {
+  const minutes = value => Number.isInteger(value) && value >= 1 && value <= 120;
+  if (saved && ['focus','break'].includes(saved.mode) && minutes(saved.focus) && minutes(saved.break)
+      && Number.isFinite(saved.remaining) && saved.remaining >= 0 && saved.remaining <= 7200000
+      && (saved.deadline === null || Number.isSafeInteger(saved.deadline))) {
+    state = saved;
+  }
+  for (const [mode,control] of Object.entries(inputs)) control.value = state[mode];
+}).catch(error => { $('feedback').textContent = error.message; }).finally(() => {
+  loaded = true;
+  refresh();
+});
+setInterval(refresh,250);
+</script>
+</body>
+</html>

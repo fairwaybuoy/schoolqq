@@ -406,7 +406,7 @@ async function poll() {
         image.src = '/api/qr.png?t=' + lastQr;
       }
     }
-    if (stage === 'groups') {
+    if (stage === 'groups' && !$('qq-view').hidden) {
       if (groupPollFailed) $('group-error').hidden = true;
       groupPollFailed = false;
       updateGroupPicker(data);

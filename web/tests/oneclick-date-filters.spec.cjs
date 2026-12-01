@@ -17,6 +17,7 @@ test('选群发送日期与通知日期独立，比赛和日程可恢复全部�
   await page.route('http://date-filter.test/**', async route => {
     const url = new URL(route.request().url());
     if (url.pathname === '/') return route.fulfill({path:path.join(root,'index.html')});
+    if (url.pathname === '/api/components') return route.fulfill({json:[]});
     if (url.pathname.startsWith('/assets/')) return route.fulfill({path:path.join(root,path.basename(url.pathname))});
     if (url.pathname === '/api/status') return route.fulfill({json:status});
     if (url.pathname === '/api/results') return route.fulfill({json:notices});
