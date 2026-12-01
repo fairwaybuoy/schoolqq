@@ -1,6 +1,7 @@
 from datetime import datetime
 
-from windows.oneclick.launcher import TZ, summarize
+from app.models import TZ
+from windows.oneclick.notices import summarize
 
 
 SENT = datetime(2026, 11, 30, 10, tzinfo=TZ)

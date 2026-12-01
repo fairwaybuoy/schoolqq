@@ -4,11 +4,11 @@ from unittest.mock import Mock
 
 import pytest
 
-from windows.oneclick import launcher
+from windows.oneclick import napcat
 
 
 DAY = date(2026, 12, 1)
-MIDNIGHT = datetime(2026, 12, 1, tzinfo=launcher.TZ)
+MIDNIGHT = datetime(2026, 12, 1, tzinfo=napcat.TZ)
 GROUP = '10001'
 
 
@@ -18,13 +18,13 @@ def message(i, offset):
 
 
 def read(monkeypatch, pages, start=None, end=None, previous=None):
-    monkeypatch.setattr(launcher, 'PAGE_DELAY', 0)
+    monkeypatch.setattr(napcat, 'PAGE_DELAY', 0)
     bridge = Mock()
     bridge.action.side_effect = [{'messages':page} for page in pages]
     result = []
     def collect(rows):
         result.extend(row[1] for row in rows)
-    status, head = launcher.history(bridge, 'test', GROUP, collect, threading.Event(),
+    status, head = napcat.history(bridge, 'test', GROUP, collect, threading.Event(),
                                     lambda:False, start, end, previous)
     return result, status, head, bridge.action.call_args_list
 

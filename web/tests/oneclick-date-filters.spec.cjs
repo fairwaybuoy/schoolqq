@@ -18,7 +18,7 @@ test('选群发送日期与通知日期独立，比赛和日程可恢复全部�
     const url = new URL(route.request().url());
     if (url.pathname === '/') return route.fulfill({path:path.join(root,'index.html')});
     if (url.pathname === '/api/components') return route.fulfill({json:[]});
-    if (url.pathname.startsWith('/assets/')) return route.fulfill({path:path.join(root,path.basename(url.pathname))});
+    if (url.pathname.startsWith('/assets/')) return route.fulfill({path:path.join(root,'assets',path.basename(url.pathname))});
     if (url.pathname === '/api/status') return route.fulfill({json:status});
     if (url.pathname === '/api/results') return route.fulfill({json:notices});
     if (url.pathname === '/api/select') {
@@ -32,6 +32,7 @@ test('选群发送日期与通知日期独立，比赛和日程可恢复全部�
   });
   await page.setViewportSize({width:390,height:840});
   await page.goto('http://date-filter.test/');
+  await page.locator('#open-competition').click();
   const dialog = page.getByRole('dialog',{name:'选择要检索的群'});
   await expect(dialog).toBeVisible();
   await expect(page.locator('#sent-mode')).toHaveValue('all');

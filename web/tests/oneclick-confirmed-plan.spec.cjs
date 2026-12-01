@@ -22,7 +22,7 @@ test('总确认跨区汇总，只提醒未确认的通知', async ({page}) => {
   await page.route('http://confirmed.test/**', async route => {
     const uri = new URL(route.request().url()).pathname;
     if (uri === '/') return route.fulfill({path:path.join(assets,'index.html')});
-    if (uri.startsWith('/assets/')) return route.fulfill({path:path.join(assets,path.basename(uri))});
+    if (uri.startsWith('/assets/')) return route.fulfill({path:path.join(assets,'assets',path.basename(uri))});
     if (uri === '/api/status') return route.fulfill({json:status});
     if (uri === '/api/components') return route.fulfill({json:[]});
     if (uri === '/api/results') return route.fulfill({json:rows});
@@ -39,6 +39,11 @@ test('总确认跨区汇总，只提醒未确认的通知', async ({page}) => {
   });
   await page.setViewportSize({width:375,height:810});
   await page.goto('http://confirmed.test');
+  await page.locator('#open-schedule').click();
+  await expect(page.locator('#tab-schedule')).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'返回上一页'}).click();
+  await expect(page.locator('#component-home')).toBeVisible();
+  await page.locator('#open-competition').click();
   await expect(page.locator('#selection-status')).toContainText('已选 5 条，还有 2 条未确认');
   await page.locator('#search').fill('没有这个标题');
   await page.locator('#finish-review').click();

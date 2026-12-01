@@ -5,22 +5,39 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>QQ群比赛与日程</title>
   <link rel="stylesheet" href="/assets/style.css">
-  <script src="/assets/app.js" defer></script>
-  <script src="/assets/components.js" defer></script>
+  <script type="module" src="/assets/app.js"></script>
+  <script type="module" src="/assets/components.js"></script>
 </head>
 <body>
   <header class="top">
     <div class="shell top-inner">
-      <div class="brand"><span class="brand-icon" aria-hidden="true">赛</span><span>QQ群比赛与日程</span></div>
-      <button id="stop" class="subtle" type="button">退出程序</button>
+      <div class="brand">
+        <button id="back-page" class="subtle back-page" type="button" aria-label="返回上一页" title="返回上一页" hidden>←</button>
+        <span>班讯</span>
+      </div>
+      <div class="top-actions">
+        <button id="manage-components" class="subtle" type="button">组件管理</button>
+        <button id="stop" class="subtle" type="button">退出程序</button>
+      </div>
     </div>
   </header>
-  <nav class="shell component-nav" aria-label="应用组件">
-    <button id="open-qq" type="button" aria-current="page">QQ 通知</button>
-    <span id="component-shortcuts"></span>
-    <button id="manage-components" type="button">组件管理</button>
-  </nav>
-  <main class="shell" id="qq-view">
+  <p id="component-message" class="shell home-message" role="status" hidden></p>
+  <main class="shell component-home" id="component-home" aria-labelledby="home-title">
+    <h1 id="home-title" class="sr-only" tabindex="-1">班讯首页</h1>
+    <div id="component-grid" class="component-grid">
+      <button id="open-competition" class="module-tile competition-tile" type="button">
+        <span class="tile-icon" aria-hidden="true">赛</span><span>比赛</span>
+      </button>
+      <button id="open-schedule" class="module-tile schedule-tile" type="button">
+        <span class="tile-icon" aria-hidden="true">日</span><span>日程</span>
+      </button>
+      <div id="component-shortcuts"></div>
+      <button id="add-component" class="module-tile add-tile" type="button" aria-label="添加组件">
+        <span class="tile-icon" aria-hidden="true">+</span><span>添加组件</span>
+      </button>
+    </div>
+  </main>
+  <main class="shell" id="qq-view" hidden>
     <nav aria-label="当前步骤" class="steps">
       <span id="step-login">扫码登录</span><span id="step-groups">选择群聊</span><span id="step-results">查看结果</span>
     </nav>
@@ -28,7 +45,7 @@
 
     <section id="login" class="surface login" aria-labelledby="login-title">
       <div>
-        <h1 id="login-title">扫码登录 QQ</h1>
+        <h1 id="login-title" tabindex="-1">扫码登录 QQ</h1>
         <p>用手机 QQ 扫描二维码，并在手机上确认登录。</p>
       </div>
       <div id="qr-frame" class="qr-frame">
@@ -113,9 +130,7 @@
     <div class="section-title">
       <h1 id="manager-title" tabindex="-1">组件管理</h1>
       <button type="button" class="primary" id="import-component">导入组件</button>
-      <input id="component-file" type="file" accept=".schoolqq,.zip" hidden>
     </div>
-    <p id="component-message" role="status" hidden></p>
     <div id="component-catalog" class="surface component-catalog">
       <div class="component-row"><strong>QQ 通知</strong><span class="quiet">内置</span></div>
       <div id="installed-components"></div>
@@ -126,10 +141,12 @@
   <main class="shell component-screen" id="component-view" hidden>
     <div class="section-title">
       <h1 id="component-title" tabindex="-1"></h1>
-      <button id="component-return" class="secondary" type="button">组件管理</button>
     </div>
-    <iframe id="component-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="组件页面"></iframe>
+    <template id="component-frame-template">
+      <iframe id="component-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="组件页面"></iframe>
+    </template>
   </main>
+  <input id="component-file" type="file" accept=".schoolqq,.zip" hidden>
 
   <dialog id="component-confirm" aria-labelledby="component-confirm-title">
     <form method="dialog">
@@ -162,7 +179,7 @@
       <button id="refresh-groups" class="secondary" type="button" hidden>重新读取</button>
       <p id="group-error" class="alert" role="alert" hidden></p>
       <footer class="dialog-actions">
-        <button id="leave-groups" class="secondary" type="button">退出程序</button>
+      <button id="leave-groups" class="secondary" type="button">返回首页</button>
         <div class="scan-action"><span id="selected-count" class="quiet"></span><button type="submit" id="start-scan" class="primary" disabled>开始检索</button></div>
       </footer>
     </form>

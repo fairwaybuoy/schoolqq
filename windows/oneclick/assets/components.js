@@ -1,13 +1,15 @@
-'use strict';
+import {$, create, api, workspaceMessage as message} from './browser.js';
+import {openNotices, closeNotices} from './app.js';
 
 (() => {
-  const frame = $('component-frame');
   const chooser = $('component-file');
   const manager = $('component-manager');
   const confirmation = $('component-confirm');
   let installed = [];
-  let screen = 'qq';
+  const home = {screen:'home'};
+  let screen = 'home';
   let active = null;
+  let frame = null;
 
   function button(name, action, style = 'secondary') {
     const element = create('button',name,style);
@@ -16,45 +18,53 @@
     return element;
   }
 
-  function message(text, error = false) {
-    $('component-message').textContent = text;
-    $('component-message').className = error ? 'alert' : 'quiet';
-    $('component-message').hidden = !text;
+  function show(route) {
+    const component = route.screen === 'component' && installed.find(item => item.enabled && item.id === route.id);
+    if (route.screen === 'component' && !component) route = home;
+    if (screen === 'qq' && route.screen !== 'qq') closeNotices();
+    screen = route.screen;
+    $('component-home').hidden = screen !== 'home';
+    $('qq-view').hidden = screen !== 'qq';
+    manager.hidden = screen !== 'manager';
+    $('component-view').hidden = screen !== 'component';
+    $('back-page').hidden = screen === 'home';
+    $('manage-components').hidden = screen !== 'home';
+    if (frame && active?.id !== component?.id) {
+      active = null;
+      frame.remove();
+      frame = null;
+    }
+    if (component && active?.id !== component.id) {
+      active = component;
+      const template = $('component-frame-template');
+      frame = template.content.firstElementChild.cloneNode();
+      $('component-title').textContent = component.name;
+      frame.title = component.name;
+      frame.src = '/components/' + component.id;
+      template.after(frame);
+    }
+    message('');
+    render();
+    if (screen === 'qq') openNotices(route.area);
+    else $({home:'home-title',manager:'manager-title',component:'component-title'}[screen]).focus();
   }
 
-  function show(next) {
-    screen = next;
-    $('qq-view').hidden = next !== 'qq';
-    manager.hidden = next !== 'manager';
-    $('component-view').hidden = next !== 'component';
-    if (next !== 'component') {
-      active = null;
-      frame.removeAttribute('src');
-    }
-    if (next === 'manager') $('manager-title').focus();
-    render();
+  function navigate(route) {
+    history.pushState(route, '');
+    show(route);
   }
 
   function open(item) {
-    active = item;
-    $('component-title').textContent = item.name;
-    frame.title = item.name;
-    frame.src = '/components/' + item.id;
-    show('component');
-    $('component-title').focus();
-  }
-
-  function current(node, selected) {
-    if (selected) node.setAttribute('aria-current','page');
-    else node.removeAttribute('aria-current');
+    navigate({screen:'component',id:item.id});
   }
 
   function render() {
-    current($('open-qq'),screen === 'qq');
-    current($('manage-components'),screen === 'manager');
     $('component-shortcuts').replaceChildren(...installed.filter(item => item.enabled).map(item => {
-      const shortcut = button(item.name, () => open(item));
-      current(shortcut,active?.id === item.id);
+      const timer = item.id === 'pomodoro';
+      const shortcut = button(undefined, () => open(item), timer ? 'module-tile pomodoro-tile' : 'module-tile');
+      const icon = create('span',timer ? '计' : Array.from(item.name)[0],'tile-icon');
+      icon.setAttribute('aria-hidden','true');
+      shortcut.append(icon,create('span',item.name));
       return shortcut;
     }));
     if (manager.hidden) return;
@@ -104,22 +114,25 @@
   }
 
   async function manage() {
-    show('manager');
+    navigate({screen:'manager'});
     try { await refresh(); }
     catch (error) { message(error.message,true); }
   }
 
-  $('open-qq').addEventListener('click',() => show('qq'));
+  for (const area of ['competition','schedule']) {
+    $('open-' + area).addEventListener('click',() => navigate({screen:'qq',area}));
+  }
+  $('back-page').addEventListener('click',() => history.back());
+  window.addEventListener('popstate', event => show(event.state || home));
   $('manage-components').addEventListener('click',manage);
-  $('component-return').addEventListener('click',manage);
-  $('import-component').addEventListener('click',() => chooser.click());
+  const importButtons = [$('add-component'),$('import-component')];
+  for (const control of importButtons) control.addEventListener('click',() => chooser.click());
   chooser.addEventListener('change',async () => {
     const file = chooser.files[0];
     chooser.value = '';
     if (!file) return;
     if (!await ask('导入组件？','请确认你信任此文件的来源。','导入')) return;
-    const control = $('import-component');
-    control.disabled = true;
+    for (const control of importButtons) control.disabled = true;
     try {
       const response = await fetch('/api/components/import',{method:'POST',body:file});
       const data = await response.json();
@@ -129,7 +142,7 @@
     } catch (error) {
       message(error.message,true);
     } finally {
-      control.disabled = false;
+      for (const control of importButtons) control.disabled = false;
     }
   });
 
@@ -147,10 +160,13 @@
     } catch (error) {
       response = {error:error.message};
     }
-    if (active === component && frame.contentWindow === event.source) {
+    if (active === component && frame?.contentWindow === event.source) {
       event.source.postMessage({schoolqq:'result',id:request.id,...response},'*');
     }
   });
 
-  refresh().catch(() => {});
+  if (history.state?.screen !== 'component') show(history.state?.screen ? history.state : home);
+  refresh().then(() => {
+    if (history.state?.screen === 'component' && !active) show(history.state);
+  }).catch(error => message(error.message,true));
 })();

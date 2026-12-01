@@ -18,8 +18,10 @@ p { color:var(--muted); margin-top:8px }
 .shell { width:min(1120px,100% - 40px); margin-inline:auto }
 .top { background:var(--white); border-bottom:1px solid var(--rule) }
 .top-inner { display:flex; align-items:center; justify-content:space-between; min-height:64px; gap:12px }
-.brand { display:flex; align-items:center; gap:12px; font-weight:700 }
-.brand-icon { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:var(--blue-soft); color:var(--accent) }
+.brand { display:flex; align-items:center; gap:8px; flex:none; font-weight:700; font-size:18px }
+.top-actions { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:2px }
+.top-actions button { padding-inline:8px; font-size:13px }
+.back-page { display:grid; place-items:center; width:38px; min-height:38px; padding:0; font-size:18px; color:var(--ink); background:var(--panel) }
 .steps { display:flex; align-items:center; gap:10px; margin:28px 0 22px; flex-wrap:wrap }
 .steps span { padding:5px 11px; border-radius:20px; color:var(--muted); font-size:13px }
 .steps span[aria-current] { font-weight:650; color:var(--accent); background:var(--blue-soft) }
@@ -69,10 +71,18 @@ progress { width:100%; accent-color:var(--accent); margin:18px 0 8px; height:12p
 .selection-status { margin:-6px 0 12px }
 .selection-status:empty { display:none }
 .course-note { margin:20px 0 32px }
-.component-nav { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:14px 0 0 }
-.component-nav button { min-height:36px; color:var(--muted); background:var(--panel) }
-.component-nav button[aria-current=page] { color:var(--accent); background:var(--blue-soft) }
+.component-home { width:min(680px,calc(100% - 32px)); padding-block:32px 48px }
+.component-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(10px,2.5vw,18px) }
 #component-shortcuts { display:contents }
+.module-tile { display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:12px; min-width:0; min-height:clamp(112px,25vw,166px); padding:clamp(13px,3vw,23px); color:var(--ink); background:var(--white); border:1px solid var(--rule); border-radius:var(--radius); text-align:left; font-size:18px; font-weight:700; overflow-wrap:anywhere }
+.module-tile:hover { background:var(--panel) }
+.tile-icon { display:grid; place-items:center; flex:none; width:42px; height:42px; border-radius:12px; background:var(--panel); color:var(--muted); font-size:18px }
+.competition-tile .tile-icon { background:var(--blue-soft); color:var(--accent) }
+.schedule-tile .tile-icon { background:var(--green-soft); color:var(--green) }
+.pomodoro-tile .tile-icon { background:var(--red-soft); color:var(--red) }
+.add-tile { border-style:dashed; color:var(--muted); font-weight:600 }
+.add-tile .tile-icon { font-size:30px; font-weight:400; line-height:1 }
+.home-message,.home-message.alert { margin:12px auto 0 }
 .component-screen { padding-block:24px 36px }
 .component-catalog { padding:0 16px }
 .component-row { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px 16px; padding:14px 0 }
@@ -81,7 +91,6 @@ progress { width:100%; accent-color:var(--accent); margin:18px 0 8px; height:12p
 #installed-components + .component-row { border-top:1px solid var(--rule) }
 .component-row-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
 #component-frame { display:block; width:100%; min-height:560px; border:1px solid var(--rule); border-radius:var(--radius); background:var(--white) }
-#component-message { margin:0 0 12px }
 .plan-list { list-style:none; margin:14px 0 0; padding:0 18px }
 .plan-list li { display:grid; grid-template-columns:3.5em minmax(0,1fr) auto; align-items:baseline; gap:6px 14px; padding:14px 0 }
 .plan-list li + li { border-top:1px solid var(--rule) }

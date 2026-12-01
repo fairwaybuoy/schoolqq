@@ -3,17 +3,18 @@ from unittest.mock import Mock
 import pytest
 from fastapi import HTTPException
 
-from windows.oneclick import launcher
+from windows.oneclick import workflow
+from windows.oneclick.napcat import BridgeError
 
 
 def logged_in(monkeypatch, replies):
     clock = [100.0]
-    monkeypatch.setattr(launcher.time, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(workflow.time, 'monotonic', lambda: clock[0])
     bridge = Mock()
     bridge.exited.return_value = False
     bridge.status.return_value = {'isLogin': True}
     bridge.action.side_effect = replies
-    return launcher.Workflow(bridge), clock
+    return workflow.Workflow(bridge), clock
 
 
 GROUP = {'group_id': 12345, 'group_name': '测试群'}
@@ -55,7 +56,7 @@ def test_empty_list_keeps_retrying_and_manual_refresh_is_immediate(monkeypatch):
     assert list(flow.groups) == ['12345']
 
 
-@pytest.mark.parametrize('broken', [None, [{}], launcher.BridgeError('暂未就绪')])
+@pytest.mark.parametrize('broken', [None, [{}], BridgeError('暂未就绪')])
 def test_group_service_error_recovers_without_treating_account_as_empty(monkeypatch, broken):
     flow, clock = logged_in(monkeypatch, [broken, [GROUP]])
     flow.tick()

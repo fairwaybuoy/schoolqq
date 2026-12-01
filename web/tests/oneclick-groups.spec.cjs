@@ -11,7 +11,7 @@ test('群名单延迟、重新读取和勾选', async ({page}) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/') return route.fulfill({path:path.join(root, 'index.html')});
     if (url.pathname === '/api/components') return route.fulfill({json:[]});
-    if (url.pathname.startsWith('/assets/')) return route.fulfill({path:path.join(root, path.basename(url.pathname))});
+    if (url.pathname.startsWith('/assets/')) return route.fulfill({path:path.join(root,'assets',path.basename(url.pathname))});
     if (url.pathname === '/api/status') return route.fulfill({json:status});
     if (route.request().method() === 'POST') {
       writes.push([url.pathname, route.request().postDataJSON()]);
@@ -27,6 +27,13 @@ test('群名单延迟、重新读取和勾选', async ({page}) => {
 
   await page.goto('http://group-picker.test/');
   const dialog = page.getByRole('dialog', {name:'选择要检索的群'});
+  await expect(page.locator('#component-home')).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await page.locator('#open-schedule').click();
+  await dialog.getByRole('button',{name:'返回首页'}).click();
+  await expect(page.locator('#component-home')).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await page.locator('#open-competition').click();
   const search = dialog.getByRole('searchbox');
   const refresh = dialog.getByRole('button', {name:'重新读取'});
   const start = dialog.getByRole('button', {name:'开始检索'});

@@ -1,22 +1,22 @@
-# 班讯 · QQ 班级通知日程助手
+# 班讯 QQ 班级通知日程助手
 
 ## Windows 一键版
 
-[下载 Windows x64 压缩包](https://github.com/fairwaybuoy/schoolqq/releases/download/windows-2026.12.01/SchoolQQ-Windows-x64.zip)
+[下载新版 Windows x64 组件预览版](https://github.com/fairwaybuoy/schoolqq/releases/tag/windows-components-2026.12.01.2)
 
 压缩包自带 Python。首次启动会从 NapCat 上游下载约 124 MB 的 QQ 与登录组件，校验后保存在本机。再次启动会直接使用已下载的组件。
 
 1. 将压缩包全部解压，打开文件夹，双击「双击启动」。
-2. 用手机 QQ 扫码并确认。勾选要检索的群，可按消息发送日期缩小范围。
+2. 在双列首页点「比赛」或「日程」，用手机 QQ 扫码并确认。勾选要检索的群，可按消息发送日期缩小范围。
 3. 在「比赛」和「日程」中逐条选择「放弃」「确认」或「信息不全」。点顶部蓝色的「确认」，即可查看两区合并的清单。今天和即将到来的安排排在前面。
 
 程序在本机处理所选群的消息。能查到的历史记录取决于 QQ 实际返回的范围。查看原文、日期筛选及未确认提醒的用法，请打开压缩包里的「使用说明.html」。
 
-### Windows 组件版
+比赛和日程列出的时间全部过去后，标题旁会自动显示红色「已过期」。点左上角的箭头可返回上一页。
 
-可下载 [Windows x64 组件预览版](https://github.com/fairwaybuoy/schoolqq/releases/tag/windows-components-2026.12.01.1)。比赛和日程列出的时间全部过去后，标题旁会自动显示红色「已过期」。
+在首页可直接打开番茄钟，或点「＋ 添加组件」导入本机组件。需要启用、停用或卸载时，请打开「组件管理」。课程表导入待开发。[组件开发说明](windows/oneclick/组件开发.md) [源码与打包说明](windows/oneclick/README.md)
 
-顶部的「组件管理」可以导入、启用、停用和卸载本机组件。已内置番茄钟。计时可暂停和继续，专注与休息时长可各自修改。课程表导入待开发。[组件开发说明](windows/oneclick/组件开发.md)
+[查看旧版 Windows 下载](https://github.com/fairwaybuoy/schoolqq/releases/tag/windows-2026.12.01)
 
 ## 班讯服务版
 

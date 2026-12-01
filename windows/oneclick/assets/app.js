@@ -1,6 +1,6 @@
-'use strict';
+import {$, create, api, workspaceMessage} from './browser.js';
+import {displayTime, formatDate, isExpired, closestDate, byClosestDate, nextNoticeChange} from './notice-dates.js';
 
-const $ = id => document.getElementById(id);
 const groupsDialog = $('groups');
 const selected = new Set();
 let stage = '', groups = [], results = [], lastQr = 0, lastRevision = -1, stopped = false;
@@ -14,30 +14,7 @@ const saving = new Set();
 let latestResultRequest = 0;
 let resultsLoaded = false, renderedAt = 0;
 let nextDateChange = Infinity;
-let coverage = [];
-const displayTime = new Intl.DateTimeFormat('zh-CN', {
-  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
 const shanghaiDay = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai'});
-
-function create(tag, text, classes) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  if (classes) node.className = classes;
-  return node;
-}
-
-async function api(path, body) {
-  const response = await fetch('/api/' + path, body === undefined ? {} : {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
-  });
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new Error(typeof data.detail === 'string' ? data.detail : '服务暂不可用，请稍后重试。');
-  }
-  return response.json();
-}
 
 function alert(message) {
   $('alert').textContent = message;
@@ -80,7 +57,7 @@ function updateGroupPicker(data) {
   const opening = !groupsDialog.open;
   if (opening) {
     canReturn = data.selected.length > 0;
-    $('leave-groups').textContent = canReturn ? '返回结果' : '退出程序';
+    $('leave-groups').textContent = canReturn ? '返回结果' : '返回首页';
     selected.clear();
     for (const group of data.selected) selected.add(group.id);
     $('group-search').value = '';
@@ -112,7 +89,7 @@ function selectionCount() {
 }
 
 function groupCoverage(target, rows) {
-  const labels = { waiting:'等待', reading:'读取中', available:'完成', limited:'已达本次读取上限', partial:'QQ 暂未提供更早的消息', failed:'读取失败', latest:'已更新', stopped:'已停止' };
+  const labels = {waiting:'等待', reading:'读取中', available:'完成', partial:'QQ 暂未提供更早的消息', failed:'读取失败', stopped:'已停止'};
   $(target).replaceChildren(...rows.map(row => {
     const li = create('li');
     const dates = row.oldest ? '，' + row.oldest.slice(0,10) + ' 至 ' + row.newest.slice(0,10) : '';
@@ -148,55 +125,6 @@ function setRange(prefix, range) {
   $(prefix+'-from').value = range.from || '';
   $(prefix+'-to').value = range.to || '';
   showRange(prefix);
-}
-
-function formatDate(date) {
-  const format = value => value.includes('T') ? displayTime.format(new Date(value)) : value.replaceAll('-', '/');
-  const value = format(date.value) + (date.end_value ? ' 至 ' + format(date.end_value) : '');
-  return date.label + ' ' + value + (date.uncertain ? '（请核对）' : '');
-}
-
-function relevantDates(item, from, to) {
-  if (!from && !to) return item.dates;
-  let candidates;
-  if (item.section === 'competition') candidates = item.dates.filter(d => d.label.includes('截止'));
-  else {
-    candidates = item.dates.filter(d => d.label === '日程时间');
-    if (!candidates.length) candidates = item.dates.filter(d => ['截止时间','交作品截止'].includes(d.label));
-  }
-  return candidates.filter(d => (!to || d.value.slice(0,10) <= to) &&
-    (!from || (d.end_value || d.value).slice(0,10) >= from));
-}
-
-function timestamp(value, endOfDay = false) {
-  if (value.includes('T')) return Date.parse(value);
-  const midnight = Date.parse(value + 'T00:00:00+08:00');
-  return endOfDay ? midnight + 86400000 : midnight;
-}
-
-function endsAt(date) {
-  return timestamp(date.end_value || date.value, true);
-}
-
-function isExpired(item, now) {
-  return item.dates.length > 0 && item.dates.every(date => endsAt(date) <= now);
-}
-
-function compareDates(a, b, now) {
-  if (!a || !b) return Number(!a) - Number(!b);
-  const endA = endsAt(a), endB = endsAt(b);
-  const pastA = endA <= now, pastB = endB <= now;
-  if (pastA !== pastB) return Number(pastA) - Number(pastB);
-  if (pastA) return endB - endA;
-  return Math.max(timestamp(a.value), now) - Math.max(timestamp(b.value), now);
-}
-
-function closestDate(dates, now) {
-  return dates.reduce((best, date) => compareDates(date, best, now) < 0 ? date : best, undefined);
-}
-
-function byClosestDate(now, shownDates) {
-  return (a,b) => compareDates(shownDates.get(a.id), shownDates.get(b.id), now) || b.sent.localeCompare(a.sent);
 }
 
 function details(item) {
@@ -292,7 +220,7 @@ function planRow(item, date, now, day) {
 }
 
 function renderPlan(confirmed, pending, now, day) {
-  const dates = new Map(confirmed.map(item => [item.id, closestDate(item.dates,now)]));
+  const dates = new Map(confirmed.map(item => [item.id, closestDate(item, now)]));
   confirmed.sort(byClosestDate(now,dates));
   $('plan-count').textContent = '共 ' + confirmed.length + ' 条';
   $('plan-list').replaceChildren(...confirmed.map(item => planRow(item,dates.get(item.id),now,day)));
@@ -303,7 +231,7 @@ function renderPlan(confirmed, pending, now, day) {
   const incomplete = pending.filter(item => item.decision === 'incomplete').length;
   $('pending-count').textContent = '还有 ' + pending.length + ' 条未确认' +
     (incomplete ? '，其中 ' + incomplete + ' 条信息不全' : '');
-  const rows = $('pending-reminder').open ? pending.map(item => noticeCard(item,closestDate(item.dates,now),now,true)) : [];
+  const rows = $('pending-reminder').open ? pending.map(item => noticeCard(item,closestDate(item, now),now,true)) : [];
   $('pending-cards').replaceChildren(...rows);
 }
 
@@ -326,13 +254,7 @@ function switchResultView(open) {
 function renderResults() {
   const now = renderedAt = Date.now();
   const day = shanghaiDay.format(now);
-  nextDateChange = timestamp(day,true);
-  for (const item of results) {
-    for (const date of item.dates) {
-      const end = endsAt(date);
-      if (end > now && end < nextDateChange) nextDateChange = end;
-    }
-  }
+  nextDateChange = nextNoticeChange(results, now, day);
   if ($('detail').open) {
     const item = results.find(row => row.id === $('detail').dataset.noticeId);
     $('detail-expired').hidden = !item || !isExpired(item,now);
@@ -357,9 +279,9 @@ function renderResults() {
   const visible = inArea.filter(item => {
     if (invalidRange) return false;
     if ((showOnline && !item.online) || (showAi && !item.ai)) return false;
-    const dates = relevantDates(item, from, to);
-    if ((from || to) && !dates.length) return false;
-    shownDates.set(item.id, closestDate(dates,now));
+    const date = closestDate(item, now, from, to);
+    if ((from || to) && !date) return false;
+    shownDates.set(item.id, date);
     const haystack = [item.title, item.text, ...item.groups].join(' ').normalize('NFKC').toLowerCase();
     return tokens.every(token => haystack.includes(token));
   });
@@ -389,6 +311,18 @@ function chooseArea(area) {
   renderResults();
 }
 
+export function openNotices(area) {
+  const planning = stage === 'results' && history.state?.confirmedPlan === true;
+  showPlan(planning);
+  chooseArea(area === 'schedule' ? 'schedule' : 'competition');
+  if (stage === 'results') $(planning ? 'plan-title' : 'results-title').focus();
+  else $('login-title').focus();
+}
+
+export function closeNotices() {
+  for (const dialog of [groupsDialog,$('detail')]) if (dialog.open) dialog.close();
+}
+
 function setStage(next) {
   if (stage === next) return;
   stage = next;
@@ -407,7 +341,7 @@ function setStage(next) {
     $('selection-status').textContent = '';
     showPlan(history.state?.confirmedPlan === true);
     lastRevision = -1;
-    $($('plan-view').hidden ? 'results-title' : 'plan-title').focus();
+    if (!$('qq-view').hidden) $($('plan-view').hidden ? 'results-title' : 'plan-title').focus();
   } else if (history.state?.confirmedPlan) {
     history.replaceState({...history.state, confirmedPlan:false}, '');
     showPlan(false);
@@ -438,7 +372,7 @@ async function poll() {
       groupPollFailed = false;
       updateGroupPicker(data);
     }
-    coverage = data.coverage;
+    const coverage = data.coverage;
     if (stage === 'scan') {
       const done = coverage.filter(row => !['waiting','reading'].includes(row.state)).length;
       $('scan-description').textContent = '已处理 ' + done + ' / ' + coverage.length + ' 个群';
@@ -505,7 +439,7 @@ $('refresh-groups').addEventListener('click', async () => {
 });
 groupsDialog.addEventListener('cancel', event => {
   event.preventDefault();
-  if (canReturn && !selectedBusy) leaveGroupPicker();
+  if (!selectedBusy) leaveGroupPicker();
 });
 $('leave-groups').addEventListener('click', leaveGroupPicker);
 $('group-form').addEventListener('submit', async event => {
@@ -545,14 +479,17 @@ $('change-groups').addEventListener('click', async () => {
   } catch (error) { alert(error.message); }
 });
 $('close-detail').addEventListener('click', () => $('detail').close());
-for (const area of ['competition','schedule']) $('tab-' + area).addEventListener('click', () => chooseArea(area));
+for (const area of ['competition','schedule']) $('tab-' + area).addEventListener('click', () => {
+  history.replaceState({...history.state,area}, '');
+  chooseArea(area);
+});
 for (const id of ['search','online','ai']) $(id).addEventListener(id === 'search' ? 'input' : 'change', renderResults);
 async function stopProgram() {
   await api('stop', {});
   stopped = true;
   setStage('stopped');
   $('stop').disabled = true;
-  alert('程序已退出，可以关闭此页面。');
+  workspaceMessage('程序已退出，可以关闭此页面。');
 }
 
 async function leaveGroupPicker() {
@@ -564,7 +501,7 @@ async function leaveGroupPicker() {
       await api('back-to-results', {});
       setStage('results');
     } else {
-      await stopProgram();
+      history.back();
     }
   } catch (error) {
     $('group-error').textContent = error.message;
@@ -577,6 +514,6 @@ async function leaveGroupPicker() {
 
 $('stop').addEventListener('click',async () => {
   try { await stopProgram(); }
-  catch (error) { alert(error.message); }
+  catch (error) { workspaceMessage(error.message, true); }
 });
 poll();
