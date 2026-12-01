@@ -27,7 +27,7 @@ from pydantic import BaseModel, field_validator
 HERE = Path(__file__).resolve().parent
 ASSISTANT = HERE.parents[1]
 sys.path.insert(0, str(ASSISTANT))
-from app.dates import DATE_RE, parse_moment
+from app.dates import DATE_RE, TIME_RE, parse_moment
 from app.models import TZ
 
 COMPETITION = re.compile(r'比赛|竞赛|大赛|商赛|联赛|选拔赛|杯[”」]|挑战杯|赛事|参赛|赛道|评选|文创征集|作品征集')
@@ -166,27 +166,24 @@ def message_text(message):
     return ''.join(text).strip()[:16000], image, attachment
 
 
-def notice_date_range(clause, matches, sent, section):
-    first, last = matches
-    between = clause[first.end():last.start()].strip()
-    if not re.fullmatch(r'(?:(?:上午|下午|晚上|中午)?\s*\d{1,2}(?:[:：]\d{2}|点(?:半|\d{1,2}分)?))?\s*(?:至|到|[—–~～－-])', between):
-        return None
-    if re.search(r'报名|投稿|征集时间|提交时间|交稿', clause):
+def notice_date_range(clause, start_text, end_text, sent, section):
+    if re.search(r'报名|投稿|征集时间|提交时间|交稿|截止|截至', clause):
         label = ('报名截止' if '报名' in clause else
                  '交作品截止' if re.search(r'投稿|作品|交稿', clause) else '截止时间')
-    elif re.search(r'活动|讲座|会议|培训|举行|举办|比赛时间|比赛日期|日程安排', clause):
+    elif (SCHEDULE.search(clause) or re.search(r'举行|举办|比赛时间|比赛日期|初赛|复赛|决赛|开赛|日程安排', clause)
+          or (section == 'schedule' and re.match(r'\s*(?:时间|日期|\d|今天|明天|后天)', clause))):
         label = '比赛时间' if section == 'competition' else '日程时间'
     else:
         return None
-    start = parse_moment(clause[first.start():last.start()], sent, clause)
+    start = parse_moment(start_text, sent, clause)
     if not start:
         return None
     # A short end such as “3日” belongs to the stated start month.
-    end_text = clause[last.start():]
+    end_token = DATE_RE.match(end_text).group()
     start_day = datetime.fromisoformat(start.value[:10])
-    if re.fullmatch(r'\d{1,2}\s*[日号]', last.group()):
+    if re.fullmatch(r'\d{1,2}\s*[日号]', end_token):
         end_text = f'{start_day.year}年{start_day.month}月' + end_text
-    elif '月' in last.group() and '年' not in last.group():
+    elif '月' in end_token and '年' not in end_token:
         end_text = f'{start_day.year}年' + end_text
     end = parse_moment(end_text, sent, clause)
     if not end or end.value[:10] < start.value[:10] or (
@@ -198,6 +195,29 @@ def notice_date_range(clause, matches, sent, section):
     if not deadline:
         date['end_value'] = end.value
     return date
+
+
+def range_texts(clause, matches):
+    if len(matches) == 2:
+        first, last = matches
+        between = clause[first.end():last.start()].strip()
+        if re.fullmatch(r'(?:(?:上午|下午|晚上|中午)?\s*\d{1,2}(?:[:：]\d{2}|点(?:半|\d{1,2}分)?))?\s*(?:至|到|[—–~～－-])', between):
+            return clause[first.start():last.start()], clause[last.start():]
+    elif len(matches) == 1:
+        day = matches[0]
+        clocks = list(TIME_RE.finditer(clause, day.end()))
+        if len(clocks) == 2:
+            first, last = clocks
+            separator = clause[first.end():last.start()]
+            if re.fullmatch(r'\s*(?:至|到|[—–~～－-])\s*(?:凌晨|早上|上午|中午|下午|晚上)?\s*', separator):
+                end_clock = re.split(r'至|到|[—–~～－-]', clause[first.end():last.end()], maxsplit=1)[1].strip()
+                # “下午2点到4点”共用时段，但“下午2点到16:00”已写明24小时制。
+                period = re.search(r'(下午|晚上|中午)\s*\d', clause[day.end():first.end()])
+                hour = re.match(r'(\d{1,2})', end_clock)
+                if period and hour and int(hour[1]) < 12:
+                    end_clock = period[1] + end_clock
+                return clause[day.start():first.end()], day.group() + ' ' + end_clock
+    return None
 
 
 def summarize(text, sent):
@@ -227,10 +247,12 @@ def summarize(text, sent):
             if deferred.search(clause) or re.search(r'(?:发布|发文|印发|转发|落款)(?:日期|时间)\s*[:：]', clause):
                 continue
             matches = list(DATE_RE.finditer(clause))
-            if len(matches) == 2:
-                span = notice_date_range(clause, matches, sent, section)
+            endpoints = range_texts(clause, matches)
+            if endpoints:
+                span = notice_date_range(clause, *endpoints, sent, section)
                 if span:
                     dates[(span['label'], span['value'], span.get('end_value'))] = span
+                continue
             if len(matches) != 1:
                 continue
             is_deadline = bool(DEADLINE.search(clause))

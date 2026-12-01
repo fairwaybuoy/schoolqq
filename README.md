@@ -14,7 +14,7 @@
 
 ### Windows 组件版
 
-可下载 [Windows x64 组件预览版](https://github.com/fairwaybuoy/schoolqq/releases/tag/windows-components-2026.12.01)。
+可下载 [Windows x64 组件预览版](https://github.com/fairwaybuoy/schoolqq/releases/tag/windows-components-2026.12.01.1)。比赛和日程列出的时间全部过去后，标题旁会自动显示红色「已过期」。
 
 顶部的「组件管理」可以导入、启用、停用和卸载本机组件。已内置番茄钟。计时可暂停和继续，专注与休息时长可各自修改。课程表导入待开发。[组件开发说明](windows/oneclick/组件开发.md)
 

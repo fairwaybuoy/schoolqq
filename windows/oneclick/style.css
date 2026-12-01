@@ -3,6 +3,7 @@
   --canvas:#f9f9fb; --white:#fff; --ink:#1c2024; --muted:#60646c; --rule:#d9d9e0;
   --panel:#f0f0f3; --accent:#0d74ce; --accent-hover:#0588f0; --focus:#8ec8f6;
   --blue-soft:#edf6ff; --green-soft:#e6f6eb; --green:#218358; --amber-soft:#fef3dd; --amber:#ab6400;
+  --red-soft:#ffebec; --red:#ce2c31;
   --radius:22px; --field-radius:12px;
   font: 16px/1.55 system-ui,"Microsoft YaHei UI",sans-serif;
   color:var(--ink); background:var(--canvas);
@@ -116,6 +117,8 @@ h3 { margin:0; font-size:18px; line-height:1.35 }
 .notice-title { padding:0; min-height:0; text-align:left; font:inherit; font-weight:690; border:0; background:transparent; color:var(--ink); border-radius:4px; overflow-wrap:anywhere }
 .notice-title:hover { color:var(--accent); text-decoration:underline }
 .card .source { margin:0; overflow-wrap:anywhere }
+.card h3,.plan-heading,.notice-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; min-width:0 }
+.expired { display:inline-block; flex:none; border-radius:20px; padding:2px 9px; color:var(--red); background:var(--red-soft); font-size:13px; line-height:1.55; font-weight:700; white-space:nowrap }
 .notice-actions { display:flex; gap:5px; flex-wrap:wrap; margin-top:2px }
 .notice-actions button { padding:6px 11px; min-height:36px; font-size:13px }
 .pills { display:flex; gap:5px; flex-wrap:wrap }

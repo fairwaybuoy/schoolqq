@@ -12,13 +12,14 @@ let activeArea = 'competition';
 const areaDates = {competition:{}, schedule:{}};
 const saving = new Set();
 let latestResultRequest = 0;
-let resultsLoaded = false, renderedDay = '';
+let resultsLoaded = false, renderedAt = 0;
+let nextDateChange = Infinity;
 let coverage = [];
 const displayTime = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
-const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Shanghai' }).format(new Date());
+const shanghaiDay = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai'});
 
 function create(tag, text, classes) {
   const node = document.createElement(tag);
@@ -167,30 +168,40 @@ function relevantDates(item, from, to) {
     (!from || (d.end_value || d.value).slice(0,10) >= from));
 }
 
-function sortMoment(date, day) {
-  if (!date) return undefined;
-  if (!date.end_value || date.value.slice(0,10) >= day) return date.value;
-  return date.end_value.slice(0,10) >= day ? day : date.end_value;
+function timestamp(value, endOfDay = false) {
+  if (value.includes('T')) return Date.parse(value);
+  const midnight = Date.parse(value + 'T00:00:00+08:00');
+  return endOfDay ? midnight + 86400000 : midnight;
 }
 
-function closestDate(dates, day) {
-  const sorted = dates.slice().sort((a,b) => sortMoment(a,day).localeCompare(sortMoment(b,day)));
-  return sorted.find(d => sortMoment(d,day).slice(0,10) >= day) || sorted.at(-1);
+function endsAt(date) {
+  return timestamp(date.end_value || date.value, true);
 }
 
-function byClosestDate(day, shownDates) {
-  return (a,b) => {
-    const left = sortMoment(shownDates.get(a.id),day);
-    const right = sortMoment(shownDates.get(b.id),day);
-    if (!left || !right) return Number(!left) - Number(!right) || b.sent.localeCompare(a.sent);
-    const leftPast = left.slice(0,10) < day;
-    const rightPast = right.slice(0,10) < day;
-    if (leftPast !== rightPast) return Number(leftPast) - Number(rightPast);
-    return (leftPast ? right.localeCompare(left) : left.localeCompare(right)) || b.sent.localeCompare(a.sent);
-  };
+function isExpired(item, now) {
+  return item.dates.length > 0 && item.dates.every(date => endsAt(date) <= now);
+}
+
+function compareDates(a, b, now) {
+  if (!a || !b) return Number(!a) - Number(!b);
+  const endA = endsAt(a), endB = endsAt(b);
+  const pastA = endA <= now, pastB = endB <= now;
+  if (pastA !== pastB) return Number(pastA) - Number(pastB);
+  if (pastA) return endB - endA;
+  return Math.max(timestamp(a.value), now) - Math.max(timestamp(b.value), now);
+}
+
+function closestDate(dates, now) {
+  return dates.reduce((best, date) => compareDates(date, best, now) < 0 ? date : best, undefined);
+}
+
+function byClosestDate(now, shownDates) {
+  return (a,b) => compareDates(shownDates.get(a.id), shownDates.get(b.id), now) || b.sent.localeCompare(a.sent);
 }
 
 function details(item) {
+  $('detail').dataset.noticeId = item.id;
+  $('detail-expired').hidden = !isExpired(item, Date.now());
   $('detail-title').textContent = item.title;
   $('detail-source').textContent = item.groups.join(' / ') + '　' + displayTime.format(new Date(item.sent));
   $('detail-dates').replaceChildren(...(item.dates.length ? item.dates.map(date =>
@@ -237,13 +248,14 @@ async function decide(item, value) {
   }
 }
 
-function noticeCard(item, date, showKind = false) {
+function noticeCard(item, date, now, showKind = false) {
   const card = create('article', undefined, 'card surface');
   const heading = create('h3');
   const title = create('button', item.title, 'notice-title');
   title.type = 'button';
   title.addEventListener('click', () => details(item));
   heading.append(title);
+  if (isExpired(item,now)) heading.append(create('span', '已过期', 'expired'));
   const badges = create('div', undefined, 'pills');
   if (showKind) badges.append(create('span', item.section === 'competition' ? '比赛' : '日程', 'pill'));
   badges.append(create('span', date ? formatDate(date) : '暂未找到时间', date && !date.uncertain ? 'pill' : 'pill pending'));
@@ -263,24 +275,27 @@ function noticeCard(item, date, showKind = false) {
   return card;
 }
 
-function planRow(item, date, day) {
+function planRow(item, date, now, day) {
   const row = create('li');
   const kind = item.section === 'competition' ? '比赛' : '日程';
   const title = create('button', item.title, 'notice-title');
   title.type = 'button';
   title.addEventListener('click', () => details(item));
-  const effective = sortMoment(date,day)?.slice(0,10);
-  const timing = effective === day ? '今天　' : effective < day ? '已过　' : '';
-  row.append(create('span', kind, 'plan-kind ' + item.section), title,
+  const heading = create('div', undefined, 'plan-heading');
+  heading.append(title);
+  const expired = isExpired(item,now);
+  if (expired) heading.append(create('span', '已过期', 'expired'));
+  const timing = date && !expired && date.value.slice(0,10) <= day ? '今天　' : '';
+  row.append(create('span', kind, 'plan-kind ' + item.section), heading,
     create('span', date ? timing + formatDate(date) : '日期待定', 'plan-date'));
   return row;
 }
 
-function renderPlan(confirmed, pending, day) {
-  const dates = new Map(confirmed.map(item => [item.id, closestDate(item.dates,day)]));
-  confirmed.sort(byClosestDate(day,dates));
+function renderPlan(confirmed, pending, now, day) {
+  const dates = new Map(confirmed.map(item => [item.id, closestDate(item.dates,now)]));
+  confirmed.sort(byClosestDate(now,dates));
   $('plan-count').textContent = '共 ' + confirmed.length + ' 条';
-  $('plan-list').replaceChildren(...confirmed.map(item => planRow(item,dates.get(item.id),day)));
+  $('plan-list').replaceChildren(...confirmed.map(item => planRow(item,dates.get(item.id),now,day)));
   $('plan-list').hidden = !confirmed.length;
   $('plan-empty').hidden = !!confirmed.length;
   $('pending-reminder').hidden = !pending.length;
@@ -288,7 +303,7 @@ function renderPlan(confirmed, pending, day) {
   const incomplete = pending.filter(item => item.decision === 'incomplete').length;
   $('pending-count').textContent = '还有 ' + pending.length + ' 条未确认' +
     (incomplete ? '，其中 ' + incomplete + ' 条信息不全' : '');
-  const rows = $('pending-reminder').open ? pending.map(item => noticeCard(item,closestDate(item.dates,day),true)) : [];
+  const rows = $('pending-reminder').open ? pending.map(item => noticeCard(item,closestDate(item.dates,now),now,true)) : [];
   $('pending-cards').replaceChildren(...rows);
 }
 
@@ -309,14 +324,26 @@ function switchResultView(open) {
 }
 
 function renderResults() {
-  const day = renderedDay = today();
+  const now = renderedAt = Date.now();
+  const day = shanghaiDay.format(now);
+  nextDateChange = timestamp(day,true);
+  for (const item of results) {
+    for (const date of item.dates) {
+      const end = endsAt(date);
+      if (end > now && end < nextDateChange) nextDateChange = end;
+    }
+  }
+  if ($('detail').open) {
+    const item = results.find(row => row.id === $('detail').dataset.noticeId);
+    $('detail-expired').hidden = !item || !isExpired(item,now);
+  }
   const chosen = results.filter(item => item.decision === 'confirmed');
   const remaining = results.filter(item => item.decision === 'pending' || item.decision === 'incomplete');
   $('finish-review').disabled = !resultsLoaded || saving.size > 0;
   $('selection-status').textContent = resultsLoaded ? '已选 ' + chosen.length + ' 条' +
     (remaining.length ? '，还有 ' + remaining.length + ' 条未确认' : '') : '';
   if (!$('plan-view').hidden) {
-    if (resultsLoaded) renderPlan(chosen,remaining,day);
+    if (resultsLoaded) renderPlan(chosen,remaining,now,day);
     return;
   }
   const tokens = $('search').value.trim().normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
@@ -332,11 +359,11 @@ function renderResults() {
     if ((showOnline && !item.online) || (showAi && !item.ai)) return false;
     const dates = relevantDates(item, from, to);
     if ((from || to) && !dates.length) return false;
-    shownDates.set(item.id, closestDate(dates,day));
+    shownDates.set(item.id, closestDate(dates,now));
     const haystack = [item.title, item.text, ...item.groups].join(' ').normalize('NFKC').toLowerCase();
     return tokens.every(token => haystack.includes(token));
   });
-  const dateOrder = byClosestDate(day,shownDates);
+  const dateOrder = byClosestDate(now,shownDates);
   const confirmed = visible.filter(item => item.decision === 'confirmed').sort(dateOrder);
   const pending = visible.filter(item => item.decision !== 'confirmed').sort(dateOrder);
   const lists = [
@@ -345,7 +372,7 @@ function renderResults() {
   ];
   for (const [section, cards, rows] of lists) {
     $(section).hidden = !rows.length;
-    $(cards).replaceChildren(...rows.map(item => noticeCard(item,shownDates.get(item.id))));
+    $(cards).replaceChildren(...rows.map(item => noticeCard(item,shownDates.get(item.id),now)));
   }
   $('no-notices').hidden = !!visible.length || !!invalidRange;
   const area = isCompetition ? '比赛' : '日程';
@@ -429,7 +456,7 @@ async function poll() {
         (failed ? '，' + failed + ' 个群读取失败' : '');
       groupCoverage('result-groups', coverage);
       if (lastRevision !== data.result_revision || changed) await refreshResults(data.result_revision);
-      else if (resultsLoaded && renderedDay !== today()) renderResults();
+      else if (resultsLoaded && (Date.now() >= nextDateChange || Date.now() < renderedAt)) renderResults();
     }
   } catch (error) {
     if (!stopped && groupsDialog.open) {
