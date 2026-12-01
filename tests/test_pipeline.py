@@ -123,7 +123,13 @@ async def test_model_invalid_retry_retains_raw(setup,monkeypatch):
 @pytest.mark.asyncio
 async def test_image_chinese_ocr(setup):
     s,db,w=setup;folder=db.path/'images';folder.mkdir();im=Image.new('RGB',(1700,330),'white');dr=ImageDraw.Draw(im)
-    font=ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',48)
+    import os, shutil
+    fonts = (Path('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'),
+             Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Fonts/msyh.ttc')
+    font_path = next((path for path in fonts if path.is_file()), None)
+    if not font_path or not shutil.which('tesseract') or not (Path(s.tessdata_dir) / 'chi_sim.traineddata').is_file():
+        pytest.skip('Chinese OCR requires a CJK font, Tesseract and chi_sim data')
+    font=ImageFont.truetype(str(font_path),48)
     dr.text((35,30),'科技比赛 2026年10月18日 18:00 截止报名',font=font,fill='black');dr.text((35,130),'2026年10月25日 14:00 比赛',font=font,fill='black');im.save(folder/'notice.png')
     await ingest(setup,'',segments=[{'type':'image','data':{'local_file':'notice.png'}}])
     rows=db.events();assert len(rows)==1,db.pending();assert rows[0]['data']['title']=='科技比赛';assert slot(rows[0],'registration_deadline')['value']=='2026-10-18T18:00+08:00'

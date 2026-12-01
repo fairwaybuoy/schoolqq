@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QQ群比赛与日程</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="shell top-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">赛</span><span>QQ群比赛与日程</span></div>
+      <button id="stop" class="subtle" type="button">退出程序</button>
+    </div>
+  </header>
+  <main class="shell">
+    <nav aria-label="当前步骤" class="steps">
+      <span id="step-login">扫码登录</span><span id="step-groups">选择群聊</span><span id="step-results">查看结果</span>
+    </nav>
+    <p id="alert" class="alert" role="status" hidden></p>
+
+    <section id="login" class="surface login" aria-labelledby="login-title">
+      <div>
+        <h1 id="login-title">扫码登录 QQ</h1>
+        <p>用手机 QQ 扫描二维码，并在手机上确认登录。</p>
+      </div>
+      <div id="qr-frame" class="qr-frame">
+        <span id="qr-loading">正在准备二维码…</span>
+        <img id="qr" width="208" height="208" alt="QQ 登录二维码" hidden>
+      </div>
+      <p id="login-status" class="quiet" role="status">登录后会弹出群聊列表。</p>
+      <button id="refresh" class="secondary" type="button" hidden>刷新二维码</button>
+    </section>
+
+    <section id="scanning" class="surface scanning" aria-labelledby="scan-title" hidden>
+      <h1 id="scan-title">正在查找通知</h1>
+      <p id="scan-description" role="status"></p>
+      <progress id="progress" max="1" value="0" aria-label="群聊读取进度"></progress>
+      <ul id="scan-groups" class="coverage"></ul>
+    </section>
+
+    <section id="results" aria-label="通知结果" hidden>
+      <div id="review-view">
+      <div class="section-title">
+        <div><h1 id="results-title" tabindex="-1">查看通知</h1><p id="result-status"></p></div>
+        <div class="result-actions">
+          <button id="change-groups" class="secondary" type="button">重新选群</button>
+          <button id="finish-review" class="primary" type="button" aria-describedby="selection-status" disabled>确认</button>
+        </div>
+      </div>
+      <p id="selection-status" class="selection-status quiet" role="status"></p>
+      <nav class="notice-tabs" aria-label="通知类型">
+        <button id="tab-competition" type="button" aria-pressed="true">比赛</button>
+        <button id="tab-schedule" type="button" aria-pressed="false">日程</button>
+      </nav>
+      <div class="toolbar surface">
+        <label class="sr-only" for="search">搜索通知</label>
+        <input id="search" type="search" placeholder="搜索标题、群名或原文">
+        <div id="competition-filters">
+          <label class="check"><input id="online" type="checkbox"> 线上提交</label>
+          <label class="check"><input id="ai" type="checkbox"> 提到 AI</label>
+        </div>
+        <div class="date-choice">
+          <label id="event-label" for="event-mode">比赛截止日期</label>
+          <select id="event-mode"><option value="all">全部时间</option><option value="range">自选日期</option></select>
+          <div class="date-fields" id="event-fields" hidden>
+            <label>从 <input type="date" id="event-from" aria-label="开始日期"></label>
+            <label>至 <input type="date" id="event-to" aria-label="结束日期"></label>
+          </div>
+          <p class="date-error" role="status" id="event-error" hidden></p>
+        </div>
+      </div>
+      <p id="decision-feedback" class="quiet decision-feedback" role="status" hidden></p>
+      <p id="no-notices" class="surface empty" hidden></p>
+      <section id="confirmed-list" class="notice-list" aria-labelledby="confirmed-heading" hidden>
+        <h2 id="confirmed-heading">已确认</h2>
+        <div id="confirmed-cards" class="cards"></div>
+      </section>
+      <section id="review-list" class="notice-list" aria-labelledby="review-heading" hidden>
+        <h2 id="review-heading">待处理</h2>
+        <div id="review-cards" class="cards"></div>
+      </section>
+      <details class="surface coverage-box">
+        <summary>读取范围</summary>
+        <ul id="result-groups" class="coverage"></ul>
+        <p class="quiet">这里显示 QQ 本次提供的消息。图片和附件请回群查看。</p>
+      </details>
+      </div>
+      <section id="plan-view" aria-labelledby="plan-title" hidden>
+        <div class="section-title">
+          <div><h1 id="plan-title" tabindex="-1">已确认清单</h1><p id="plan-count"></p></div>
+          <button id="back-to-review" class="secondary" type="button">返回通知</button>
+        </div>
+        <details id="pending-reminder" class="pending-reminder" hidden>
+          <summary><span id="pending-count"></span><span class="reminder-action">查看通知</span></summary>
+          <div id="pending-cards" class="cards"></div>
+        </details>
+        <ol id="plan-list" class="plan-list surface" aria-label="按时间排列的通知"></ol>
+        <p id="plan-empty" class="surface empty" hidden>暂时没有已确认的通知。</p>
+      </section>
+      <p class="course-note quiet">课程表功能待开发。</p>
+    </section>
+  </main>
+
+  <dialog id="groups" aria-labelledby="groups-title">
+    <form id="group-form">
+      <h1 id="groups-title">选择要检索的群</h1>
+      <p>只读取你勾选的群聊。</p>
+        <div class="date-choice">
+          <label id="sent-label" for="sent-mode">消息发送日期</label>
+          <select id="sent-mode"><option value="all">全部时间</option><option value="range">自选日期</option></select>
+          <div class="date-fields" id="sent-fields" hidden>
+            <label>从 <input type="date" id="sent-from" aria-label="开始日期"></label>
+            <label>至 <input type="date" id="sent-to" aria-label="结束日期"></label>
+          </div>
+          <p class="date-error" role="status" id="sent-error" hidden></p>
+        </div>
+      <label class="sr-only" for="group-search">搜索群名或群号</label>
+      <input id="group-search" type="search" placeholder="搜索群名或群号" autofocus>
+      <fieldset id="group-list"><legend class="sr-only">我的 QQ 群</legend><div id="group-options"></div></fieldset>
+      <p id="group-empty" class="quiet" role="status" hidden></p>
+      <button id="refresh-groups" class="secondary" type="button" hidden>重新读取</button>
+      <p id="group-error" class="alert" role="alert" hidden></p>
+      <footer class="dialog-actions">
+        <button id="leave-groups" class="secondary" type="button">退出程序</button>
+        <div class="scan-action"><span id="selected-count" class="quiet"></span><button type="submit" id="start-scan" class="primary" disabled>开始检索</button></div>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="detail-head"><h2 id="detail-title"></h2><button id="close-detail" class="secondary" type="button">关闭</button></div>
+    <p id="detail-source" class="quiet"></p>
+    <ul id="detail-dates" class="dates"></ul>
+    <div id="detail-text" class="original"></div>
+  </dialog>
+</body>
+</html>

@@ -1,6 +1,20 @@
-> **Windows 已有 Python：** 无需 Docker。统一入口为 `windows/Start-All.cmd`；只启动班讯可用 `windows/Start-Native.cmd`。需要 Python 3.12+；详见 [Windows 使用说明](windows/使用说明.md)。
-
 # 班讯 · QQ 班级通知日程助手
+
+## Windows 一键版
+
+[下载 Windows x64 压缩包](https://github.com/fairwaybuoy/schoolqq/releases/download/windows-2026.12.01/SchoolQQ-Windows-x64.zip)
+
+压缩包自带 Python。首次启动会从 NapCat 上游下载约 124 MB 的 QQ 与登录组件，校验后保存在本机。再次启动会直接使用已下载的组件。
+
+1. 将压缩包全部解压，打开文件夹，双击「双击启动」。
+2. 用手机 QQ 扫码并确认。勾选要检索的群，可按消息发送日期缩小范围。
+3. 在「比赛」和「日程」中逐条选择「放弃」「确认」或「信息不全」。点顶部蓝色的「确认」，即可查看两区合并的清单。今天和即将到来的安排排在前面。
+
+程序在本机处理所选群的消息。能查到的历史记录取决于 QQ 实际返回的范围。查看原文、日期筛选及未确认提醒的用法，请打开压缩包里的「使用说明.html」。
+
+## 班讯服务版
+
+已有 Python 3.12+ 的 Windows 用户也可以通过 `windows/Start-All.cmd` 启动原有服务。[服务版使用说明](windows/使用说明.md)
 
 个人使用、简体中文、Asia/Shanghai、本机默认绑定。把通知文字/截图整理为报名截止、材料截止和活动场次，并提供原文核对、月/周日历、人工确认、版本记录和 ICS 快照。NapCat 连接状态与真实消息接收须在本机核对。
 
