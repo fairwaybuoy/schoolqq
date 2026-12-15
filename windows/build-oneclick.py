@@ -51,11 +51,13 @@ def runtime_files(source, checksums):
 
 def app_files():
     yield from [Path('LICENSE'), Path('app/__init__.py'), Path('app/dates.py'), Path('app/models.py')]
-    yield from [APP / 'index.html', APP / '组件开发.md']
+    yield from [APP / 'index.html', APP / 'phone.html', APP / 'qrcode-LICENSE.txt', APP / '组件开发.md']
     yield from sorted(path.relative_to(REPO) for path in (REPO / APP).glob('*.py'))
     yield from (path.relative_to(REPO) for path in sorted((REPO / APP / 'assets').iterdir())
-                if path.is_file() and path.suffix in ('.css', '.js'))
-    yield from [APP / 'pomodoro/manifest.json', APP / 'pomodoro/index.html']
+                if path.is_file() and path.suffix in ('.css', '.js', '.png'))
+    for name in ('pomodoro', 'timetable'):
+        yield from (path.relative_to(REPO) for path in sorted((REPO / APP / name).iterdir())
+                    if path.is_file() and path.suffix in {'.json', '.html', '.js', '.css', '.txt', '.md'})
 
 
 def build(seed, output, full):

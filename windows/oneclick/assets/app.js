@@ -1,4 +1,5 @@
 import {$, create, api, workspaceMessage} from './browser.js';
+import {updateAgenda} from './agenda.js';
 import {displayTime, formatDate, isExpired, closestDate, byClosestDate, nextNoticeChange} from './notice-dates.js';
 
 const groupsDialog = $('groups');
@@ -139,116 +140,119 @@ function details(item) {
   $('detail').showModal();
 }
 
-function feedback(message) {
-  $('decision-feedback').textContent = message;
+let feedbackTimer;
+function feedback(message, undo) {
+  clearTimeout(feedbackTimer);
+  $('decision-text').textContent = message;
   $('decision-feedback').hidden = !message;
+  $('undo').hidden = !undo;
+  $('undo').onclick = undo || null;
+  if (message) feedbackTimer = setTimeout(() => feedback(''),8000);
 }
 
 async function refreshResults(revision) {
   const request = ++latestResultRequest;
   const current = await api('results');
   if (request !== latestResultRequest || stage !== 'results') return;
+  lastRevision = revision;
+  if (resultsLoaded && JSON.stringify(current) === JSON.stringify(results)) return;
   results = current;
   resultsLoaded = true;
-  lastRevision = revision;
   renderResults();
 }
 
-async function decide(item, value) {
+async function decide(item, value, undo = false) {
   if (saving.has(item.id) || item.decision === value) return;
+  const expected = item.decision;
   saving.add(item.id);
-  renderResults();
+  feedback('');
+  const card = $('review-view').querySelector('[data-id="' + CSS.escape(item.id) + '"]');
+  if (card?.contains(document.activeElement)) card.querySelector('.notice-title').focus({preventScroll:true});
+  card?.querySelectorAll('.notice-actions button').forEach(button => { button.disabled = true; });
   try {
-    const response = await api('results/' + item.id + '/decision', {value,expected:item.decision});
+    const response = await api('results/' + item.id + '/decision', {value,expected});
     // Any results request already in flight may predate this change.
     latestResultRequest++;
     const latest = results.find(row => row.id === item.id);
-    if (latest) latest.decision = response.decision;
     lastRevision = -1;
+    if (!latest || stage !== 'results') return;
+    latest.decision = response.decision;
     const message = {dismissed:'已放弃',confirmed:'已确认',incomplete:'已标为信息不全'};
-    feedback(message[value] + '：' + item.title);
+    // Undo is also a conditional write. A newer phone decision wins.
+    const saved = {id:item.id,decision:response.decision};
+    if (undo) feedback('已撤销');
+    else feedback(message[value] + '　' + item.title, () => decide(saved,expected,true));
   } catch (error) {
     lastRevision = -1;
     feedback(error.message);
   } finally {
     saving.delete(item.id);
-    renderResults();
+    if (stage === 'results') renderResults();
   }
 }
 
-function noticeCard(item, date, now, showKind = false) {
-  const card = create('article', undefined, 'card surface');
-  const heading = create('h3');
+function noticeTitle(item) {
   const title = create('button', item.title, 'notice-title');
   title.type = 'button';
   title.addEventListener('click', () => details(item));
-  heading.append(title);
+  return title;
+}
+
+function noticeCard(item, date, now) {
+  const card = create('article', undefined, 'card surface');
+  card.dataset.id = item.id;
+  const heading = create('h3');
+  heading.append(noticeTitle(item));
   if (isExpired(item,now)) heading.append(create('span', '已过期', 'expired'));
   const badges = create('div', undefined, 'pills');
-  if (showKind) badges.append(create('span', item.section === 'competition' ? '比赛' : '日程', 'pill'));
   badges.append(create('span', date ? formatDate(date) : '暂未找到时间', date && !date.uncertain ? 'pill' : 'pill pending'));
   if (item.decision === 'incomplete') badges.append(create('span', '信息不全', 'pill pending'));
   if (item.online) badges.append(create('span', '线上提交', 'pill positive'));
   if (item.ai) badges.append(create('span', '提到 AI', 'pill positive'));
   const source = create('p', item.groups.join(' / '), 'source quiet');
   const actions = create('div', undefined, 'notice-actions');
-  for (const [label, value] of [['放弃','dismissed'],['确认','confirmed'],['信息不全','incomplete']]) {
-    const button = create('button', label, 'secondary');
+  for (const [label, value] of [['放弃','dismissed'],['信息不全','incomplete'],['确认','confirmed']]) {
+    const button = create('button', label, value === 'confirmed' ? 'primary' : 'subtle');
     button.type = 'button';
     button.disabled = saving.has(item.id) || item.decision === value;
     button.addEventListener('click', () => decide(item,value));
     actions.append(button);
   }
-  card.append(heading,badges,source,actions);
+  const info = create('div', undefined, 'notice-info');
+  info.append(heading,badges,source);
+  card.append(info,actions);
   return card;
 }
 
 function planRow(item, date, now, day) {
   const row = create('li');
   const kind = item.section === 'competition' ? '比赛' : '日程';
-  const title = create('button', item.title, 'notice-title');
-  title.type = 'button';
-  title.addEventListener('click', () => details(item));
   const heading = create('div', undefined, 'plan-heading');
-  heading.append(title);
+  heading.append(noticeTitle(item));
   const expired = isExpired(item,now);
   if (expired) heading.append(create('span', '已过期', 'expired'));
   const timing = date && !expired && date.value.slice(0,10) <= day ? '今天　' : '';
-  row.append(create('span', kind, 'plan-kind ' + item.section), heading,
+  const time = create('div', undefined, 'plan-time');
+  time.append(create('span', kind, 'plan-kind ' + item.section),
     create('span', date ? timing + formatDate(date) : '日期待定', 'plan-date'));
+  row.append(time, heading);
   return row;
 }
 
-function renderPlan(confirmed, pending, now, day) {
+function renderTimeline(confirmed, now, day) {
   const dates = new Map(confirmed.map(item => [item.id, closestDate(item, now)]));
   confirmed.sort(byClosestDate(now,dates));
-  $('plan-count').textContent = '共 ' + confirmed.length + ' 条';
+  $('plan-count').textContent = resultsLoaded ? '共 ' + confirmed.length + ' 条' : '';
   $('plan-list').replaceChildren(...confirmed.map(item => planRow(item,dates.get(item.id),now,day)));
   $('plan-list').hidden = !confirmed.length;
   $('plan-empty').hidden = !!confirmed.length;
-  $('pending-reminder').hidden = !pending.length;
-  if (!pending.length) $('pending-reminder').open = false;
-  const incomplete = pending.filter(item => item.decision === 'incomplete').length;
-  $('pending-count').textContent = '还有 ' + pending.length + ' 条未确认' +
-    (incomplete ? '，其中 ' + incomplete + ' 条信息不全' : '');
-  const rows = $('pending-reminder').open ? pending.map(item => noticeCard(item,closestDate(item, now),now,true)) : [];
-  $('pending-cards').replaceChildren(...rows);
+  $('plan-empty').textContent = resultsLoaded ? '确认通知后，会在这里按时间显示。' : '正在读取确认结果…';
 }
 
-function showPlan(open) {
-  $('review-view').hidden = open;
-  $('plan-view').hidden = !open;
-  if (!open) {
-    $('pending-reminder').open = false;
-    $('pending-cards').replaceChildren();
-  }
-}
-
-function switchResultView(open) {
-  history.replaceState({...history.state, confirmedPlan:open}, '');
-  showPlan(open);
-  renderResults();
-  $(open ? 'plan-title' : 'finish-review').focus();
+function focusSection(title) {
+  const heading = $(title);
+  heading.scrollIntoView({block:'start'});
+  heading.focus({preventScroll:true});
 }
 
 function renderResults() {
@@ -261,13 +265,15 @@ function renderResults() {
   }
   const chosen = results.filter(item => item.decision === 'confirmed');
   const remaining = results.filter(item => item.decision === 'pending' || item.decision === 'incomplete');
-  $('finish-review').disabled = !resultsLoaded || saving.size > 0;
-  $('selection-status').textContent = resultsLoaded ? '已选 ' + chosen.length + ' 条' +
+  $('selection-status').textContent = resultsLoaded ? '已确认 ' + chosen.length + ' 条' +
     (remaining.length ? '，还有 ' + remaining.length + ' 条未确认' : '') : '';
-  if (!$('plan-view').hidden) {
-    if (resultsLoaded) renderPlan(chosen,remaining,now,day);
-    return;
-  }
+  renderTimeline(chosen,now,day);
+  updateAgenda(chosen,remaining,stage,day,details);
+  renderReview();
+}
+
+function renderReview() {
+  const now = Date.now();
   const tokens = $('search').value.trim().normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
   const isCompetition = activeArea === 'competition';
   const showOnline = isCompetition && $('online').checked;
@@ -282,6 +288,7 @@ function renderResults() {
     const date = closestDate(item, now, from, to);
     if ((from || to) && !date) return false;
     shownDates.set(item.id, date);
+    if (!tokens.length) return true;
     const haystack = [item.title, item.text, ...item.groups].join(' ').normalize('NFKC').toLowerCase();
     return tokens.every(token => haystack.includes(token));
   });
@@ -292,11 +299,22 @@ function renderResults() {
     ['confirmed-list','confirmed-cards',confirmed],
     ['review-list','review-cards',pending],
   ];
+  $('confirmed-heading').textContent = '已确认（' + confirmed.length + '）';
+  const saved = $('confirmed-list');
+  if (saved.hidden && confirmed.length) saved.open = window.matchMedia('(max-width:900px)').matches;
+  if (confirmed.length && (!pending.length || tokens.length)) saved.open = true;
   for (const [section, cards, rows] of lists) {
+    const container = $(cards);
+    const focused = document.activeElement.closest('.card');
+    const position = [...container.children].indexOf(focused);
     $(section).hidden = !rows.length;
-    $(cards).replaceChildren(...rows.map(item => noticeCard(item,shownDates.get(item.id),now)));
+    container.replaceChildren(...rows.map(item => noticeCard(item,shownDates.get(item.id),now)));
+    if (position !== -1) {
+      const next = container.children[Math.min(position,rows.length - 1)];
+      (next?.querySelector('.notice-title') || $('tab-' + activeArea)).focus({preventScroll:true});
+    }
   }
-  $('no-notices').hidden = !!visible.length || !!invalidRange;
+  $('no-notices').hidden = !resultsLoaded || !!visible.length || !!invalidRange;
   const area = isCompetition ? '比赛' : '日程';
   $('no-notices').textContent = inArea.length ? '没有符合所选条件的通知。' : '暂时没有可显示的' + area + '通知。';
 }
@@ -308,14 +326,12 @@ function chooseArea(area) {
   for (const name of ['competition','schedule']) $('tab-' + name).setAttribute('aria-pressed',String(name === area));
   $('competition-filters').hidden = area !== 'competition';
   feedback('');
-  renderResults();
+  renderReview();
 }
 
 export function openNotices(area) {
-  const planning = stage === 'results' && history.state?.confirmedPlan === true;
-  showPlan(planning);
   chooseArea(area === 'schedule' ? 'schedule' : 'competition');
-  if (stage === 'results') $(planning ? 'plan-title' : 'results-title').focus();
+  if (stage === 'results') $('results-title').focus();
   else $('login-title').focus();
 }
 
@@ -323,9 +339,17 @@ export function closeNotices() {
   for (const dialog of [groupsDialog,$('detail')]) if (dialog.open) dialog.close();
 }
 
+let agendaDay = '';
 function setStage(next) {
+  const day = shanghaiDay.format(Date.now());
+  if (next !== 'results' && (stage !== next || day !== agendaDay)) {
+    agendaDay = day;
+    feedback('');
+    updateAgenda([],[],next,day,details);
+  }
   if (stage === next) return;
   stage = next;
+  document.querySelector('.steps').hidden = stage === 'results';
   $('login').hidden = !['starting','login'].includes(stage);
   $('scanning').hidden = stage !== 'scan';
   $('results').hidden = stage !== 'results';
@@ -337,14 +361,10 @@ function setStage(next) {
   if (stage !== 'groups' && groupsDialog.open) groupsDialog.close();
   if (stage === 'results') {
     resultsLoaded = false;
-    $('finish-review').disabled = true;
-    $('selection-status').textContent = '';
-    showPlan(history.state?.confirmedPlan === true);
+    results = [];
     lastRevision = -1;
-    if (!$('qq-view').hidden) $($('plan-view').hidden ? 'results-title' : 'plan-title').focus();
-  } else if (history.state?.confirmedPlan) {
-    history.replaceState({...history.state, confirmedPlan:false}, '');
-    showPlan(false);
+    renderResults();
+    if (!$('qq-view').hidden) $('results-title').focus();
   }
 }
 
@@ -360,7 +380,7 @@ async function poll() {
       $('refresh').hidden = stage !== 'login';
       $('qr-loading').hidden = data.qr;
       $('qr').hidden = !data.qr;
-      if (data.qr && Date.now() - lastQr > 2100) {
+      if (data.qr && !$('qq-view').hidden && Date.now() - lastQr > 2100) {
         lastQr = Date.now();
         const image = new Image();
         image.onload = () => { if (stage === 'login') $('qr').src = image.src; };
@@ -404,11 +424,8 @@ async function poll() {
 }
 
 $('group-search').addEventListener('input', renderGroups);
-$('finish-review').addEventListener('click', () => switchResultView(true));
-$('back-to-review').addEventListener('click', () => switchResultView(false));
-$('pending-reminder').addEventListener('toggle', () => {
-  if (!$('plan-view').hidden && resultsLoaded) renderResults();
-});
+$('show-timeline').addEventListener('click', () => focusSection('plan-title'));
+$('back-to-review').addEventListener('click', () => focusSection('results-title'));
 for (const prefix of ['sent','event']) {
   for (const field of ['mode','from','to']) {
     $(prefix+'-'+field).addEventListener(field === 'mode' ? 'change' : 'input', () => {
@@ -417,7 +434,7 @@ for (const prefix of ['sent','event']) {
       if (prefix === 'sent') selectionCount();
       else {
         areaDates[activeArea] = rangeValues('event');
-        renderResults();
+        renderReview();
       }
     });
   }
@@ -483,7 +500,7 @@ for (const area of ['competition','schedule']) $('tab-' + area).addEventListener
   history.replaceState({...history.state,area}, '');
   chooseArea(area);
 });
-for (const id of ['search','online','ai']) $(id).addEventListener(id === 'search' ? 'input' : 'change', renderResults);
+for (const id of ['search','online','ai']) $(id).addEventListener(id === 'search' ? 'input' : 'change', renderReview);
 async function stopProgram() {
   await api('stop', {});
   stopped = true;

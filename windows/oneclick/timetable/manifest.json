@@ -1,0 +1,7 @@
+{
+  "id": "schoolqq-timetable",
+  "name": "课程表",
+  "description": "从教务系统导出的 Excel 导入课程，按星期和周次查看。",
+  "version": "1.0.0",
+  "api": 1
+}

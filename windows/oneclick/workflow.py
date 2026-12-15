@@ -5,8 +5,10 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
+from typing import Literal
 
 from fastapi import HTTPException
+from pydantic import BaseModel
 
 from app.models import TZ
 from windows.oneclick.napcat import BridgeError, history, message_text
@@ -15,6 +17,11 @@ from windows.oneclick.notices import summarize
 ID = re.compile(r'[0-9]{1,24}\Z')
 REFRESH_SECONDS = 45
 GROUP_RETRY_DELAYS = (2, 5, 10, 30)
+
+
+class Decision(BaseModel):
+    value: Literal['pending', 'confirmed', 'incomplete', 'dismissed']
+    expected: Literal['pending', 'confirmed', 'incomplete', 'dismissed']
 
 
 class Workflow:
@@ -192,6 +199,7 @@ class Workflow:
             self.heads = {}
             self.selected = {i: self.groups[i] for i in ids}
             self.results = {}
+            self.result_revision += 1
             self.seen = {i: set() for i in ids}
             self.coverage = {i: {
                 'id': i, 'name': self.groups[i]['name'], 'total': 0, 'images': 0, 'attachments': 0,

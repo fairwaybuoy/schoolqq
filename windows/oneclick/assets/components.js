@@ -58,13 +58,37 @@ import {openNotices, closeNotices} from './app.js';
     navigate({screen:'component',id:item.id});
   }
 
+  async function tileSummary(item, summary) {
+    try {
+      const state = await api('components/' + item.id + '/state');
+      if (item.id === 'pomodoro') {
+        const minutes = Number.isInteger(state?.focus) ? state.focus : 25;
+        summary.textContent = '专注 ' + minutes + ' 分钟';
+      } else if (Array.isArray(state?.entries)) {
+        summary.textContent = '已导入 ' + state.entries.length + ' 条课程';
+      }
+    } catch {
+      // The component itself reports storage errors when opened.
+    }
+  }
+
   function render() {
     $('component-shortcuts').replaceChildren(...installed.filter(item => item.enabled).map(item => {
+      const shortcut = button(undefined, () => open(item), 'module-tile');
+      shortcut.setAttribute('aria-label',item.name);
       const timer = item.id === 'pomodoro';
-      const shortcut = button(undefined, () => open(item), timer ? 'module-tile pomodoro-tile' : 'module-tile');
-      const icon = create('span',timer ? '计' : Array.from(item.name)[0],'tile-icon');
+      const known = item.builtin && (timer || item.id === 'schoolqq-timetable');
+      const icon = create(known ? 'img' : 'span', undefined, 'tile-icon');
       icon.setAttribute('aria-hidden','true');
+      if (known) icon.src = timer ? '/assets/pomodoro.png' : '/assets/timetable.png';
+      else icon.textContent = Array.from(item.name)[0];
       shortcut.append(icon,create('span',item.name));
+      if (known) {
+        const summary = create('small',timer ? '专注计时' : '导入教务课表');
+        summary.setAttribute('aria-hidden','true');
+        shortcut.append(summary);
+        if (screen === 'home') tileSummary(item,summary);
+      }
       return shortcut;
     }));
     if (manager.hidden) return;
@@ -122,6 +146,9 @@ import {openNotices, closeNotices} from './app.js';
   for (const area of ['competition','schedule']) {
     $('open-' + area).addEventListener('click',() => navigate({screen:'qq',area}));
   }
+  $('home-review').addEventListener('click',event => {
+    navigate({screen:'qq',area:event.currentTarget.dataset.area || 'competition'});
+  });
   $('back-page').addEventListener('click',() => history.back());
   window.addEventListener('popstate', event => show(event.state || home));
   $('manage-components').addEventListener('click',manage);

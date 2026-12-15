@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f9f9fb">
+  <title>班讯手机通知</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/phone.css">
+  <script type="module" src="/assets/phone.js"></script>
+</head>
+<body class="phone">
+  <main class="phone-shell">
+    <header class="phone-header">
+      <h1>班讯</h1>
+      <p id="sync-status" class="pill pending" role="status">正在连接</p>
+    </header>
+    <section id="phone-waiting" class="surface empty" aria-labelledby="phone-waiting-title">
+      <h2 id="phone-waiting-title">正在连接电脑</h2>
+      <p id="phone-waiting-help">请保持电脑上的班讯开启。</p>
+    </section>
+    <section id="phone-feed" aria-label="电脑同步的通知" hidden>
+      <nav class="phone-tabs" aria-label="按类型筛选通知">
+        <button type="button" data-filter="all" aria-pressed="true">全部</button>
+        <button type="button" data-filter="competition" aria-pressed="false">比赛</button>
+        <button type="button" data-filter="schedule" aria-pressed="false">日程</button>
+        <button type="button" data-filter="confirmed" aria-pressed="false">已确认</button>
+      </nav>
+      <p id="phone-feedback" class="alert" role="alert" hidden></p>
+      <p id="phone-empty" class="surface empty" hidden>这里暂时没有通知。</p>
+      <div id="phone-notices" class="phone-notices"></div>
+    </section>
+  </main>
+  <dialog id="phone-details" aria-labelledby="phone-detail-title">
+    <div class="detail-head">
+      <h2 id="phone-detail-title"></h2>
+      <form method="dialog"><button class="secondary">关闭</button></form>
+    </div>
+    <p id="phone-detail-source" class="source quiet"></p>
+    <ul id="phone-detail-dates" class="dates"></ul>
+    <p id="phone-detail-text" class="original"></p>
+  </dialog>
+</body>
+</html>

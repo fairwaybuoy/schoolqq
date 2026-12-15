@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>班讯课程表</title>
+  <!-- inline:timetable.css -->
+</head>
+<body>
+  <main class="timetable" aria-label="课程表">
+    <div class="toolbar">
+      <div>
+        <p class="summary" id="course-summary">导入教务课表</p>
+        <p class="muted" id="course-source">选择教务系统导出的 Excel 文件（.xls 或 .xlsx）。</p>
+      </div>
+      <button type="button" id="course-import" class="primary" disabled>导入 Excel</button>
+      <input type="file" id="course-file" accept=".xls,.xlsx" hidden>
+    </div>
+    <section id="course-preview" class="preview" aria-labelledby="preview-title" hidden>
+      <div>
+        <h2 id="preview-title">导入预览</h2>
+        <p id="preview-total"></p>
+        <p class="muted" id="preview-warning" hidden></p>
+        <label for="course-sheet" id="course-sheet-label" hidden>工作表 <select id="course-sheet"></select></label>
+      </div>
+      <div class="actions">
+        <button type="button" id="course-cancel">取消</button>
+        <button type="button" id="course-save" class="primary">保存课表</button>
+      </div>
+    </section>
+    <p id="course-message" class="message" role="status" hidden></p>
+    <div class="filters" id="course-filters" hidden>
+      <label for="course-week">查看周次</label>
+      <select id="course-week"><option value="all">全部周次</option></select>
+    </div>
+    <p id="course-empty" class="muted empty">导入后可以按星期和周次查看。</p>
+    <div id="course-days" class="days"></div>
+  </main>
+  <!-- inline:xlsx.full.min.js -->
+  <!-- inline:parser.js -->
+  <!-- inline:timetable.js -->
+</body>
+</html>

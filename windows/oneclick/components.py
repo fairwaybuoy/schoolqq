@@ -1,6 +1,7 @@
 """Installed component packages and their isolated application state."""
 import io
 import json
+import re
 import sqlite3
 import zipfile
 from contextlib import closing
@@ -45,8 +46,21 @@ def read_package(data):
         return manifest, page
 
 
+def builtin_html(directory):
+    def include(match):
+        filename, suffix = match.groups()
+        tag = 'script' if suffix == 'js' else 'style'
+        text = (directory / filename).read_text(encoding='utf-8')
+        if re.search(r'</' + tag, text, re.IGNORECASE):
+            raise ValueError(f'组件资源包含结束标签：{filename}')
+        return f'<{tag}>\n{text}\n</{tag}>'
+
+    page = (directory / 'index.html').read_text(encoding='utf-8')
+    return re.sub(r'<!-- inline:([a-z0-9.-]+\.(js|css)) -->', include, page)
+
+
 class ComponentStore:
-    def __init__(self, path, builtin):
+    def __init__(self, path, *builtins):
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db, db:
@@ -54,9 +68,11 @@ class ComponentStore:
                 id TEXT PRIMARY KEY, meta TEXT NOT NULL, page TEXT NOT NULL,
                 enabled INTEGER NOT NULL DEFAULT 1, builtin INTEGER NOT NULL DEFAULT 0,
                 state TEXT NOT NULL DEFAULT 'null')''')
-            if builtin.is_dir():
+            for builtin in builtins:
+                if not builtin.is_dir():
+                    continue
                 manifest = Manifest.model_validate_json((builtin / 'manifest.json').read_bytes())
-                page = (builtin / 'index.html').read_text(encoding='utf-8')
+                page = builtin_html(builtin)
                 db.execute('''INSERT INTO components(id, meta, page, builtin) VALUES(?,?,?,1)
                     ON CONFLICT(id) DO UPDATE SET meta=excluded.meta, page=excluded.page, builtin=1''',
                     (manifest.id, manifest.model_dump_json(), page))

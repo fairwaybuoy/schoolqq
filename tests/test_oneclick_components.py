@@ -1,6 +1,7 @@
 import io
 import json
 import zipfile
+from pathlib import Path
 from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
@@ -46,3 +47,25 @@ def test_local_component_lifecycle_and_data_isolation(tmp_path):
     assert browser.post(path+'/timer-test/remove',json={}).status_code == 200
     assert browser.post(path+'/import',content=package('timer-test')).status_code == 201
     assert browser.get(path+'/timer-test/state').json() is None
+
+
+def test_installed_timetable_stays_isolated_and_persists_state(tmp_path):
+    oneclick = Path(launcher.__file__).parent
+    db = tmp_path / 'components.sqlite3'
+    store = ComponentStore(db, oneclick/'pomodoro', oneclick/'timetable')
+    assert {row['id'] for row in store.list()} == {'pomodoro', 'schoolqq-timetable'}
+    page = store.enabled_component('schoolqq-timetable')['page']
+    assert '<!-- inline:' not in page
+    assert 'timetableParser' in page and 'SheetJS' in page
+    address = '127.0.0.1:18000'
+    site = 'http://' + address
+    app = launcher.create_app(Mock(), 'test-entry', address, lambda: None)
+    add_component_routes(app, store)
+    browser = TestClient(app, base_url=site, headers={'Origin': site})
+    browser.get('/open/test-entry')
+    assert browser.get('/components/schoolqq-timetable').headers['Content-Security-Policy'] == COMPONENT_POLICY
+    state = {'version':1, 'source':'课表.xlsx', 'entries':[{'name':'高等数学'}]}
+    assert browser.post('/api/components/schoolqq-timetable/state', json=state).status_code == 200
+    assert browser.get('/api/components/pomodoro/state').json() is None
+    reopened = ComponentStore(db, oneclick/'pomodoro', oneclick/'timetable')
+    assert json.loads(reopened.enabled_component('schoolqq-timetable')['state']) == state

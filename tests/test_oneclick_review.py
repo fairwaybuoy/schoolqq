@@ -26,3 +26,8 @@ def test_results_route_keeps_a_confirmed_choice_on_a_stale_update():
     assert browser.post(path, json={'expected': 'pending', 'value': 'dismissed'}).status_code == 409
     assert browser.get('/api/results').json()[0]['decision'] == 'confirmed'
     assert browser.get('/api/status').json()['result_revision'] == 1
+
+    undo = {'expected': 'confirmed', 'value': 'pending'}
+    assert browser.post(path, json=undo).json() == {'decision': 'pending'}
+    assert browser.get('/api/results').json()[0]['decision'] == 'pending'
+    assert browser.post(path, json=undo).status_code == 409

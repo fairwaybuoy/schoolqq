@@ -2,7 +2,7 @@
 
 普通使用从 [GitHub 发布页](https://github.com/fairwaybuoy/schoolqq/releases) 下载 Windows x64 压缩包。解压后双击「双击启动」。完整步骤见压缩包内的「使用说明.html」。
 
-公开包首次启动会准备 QQ 登录组件，并打开班讯首页。在首页点「比赛」或「日程」后扫码。群消息和确认记录只在本机处理。
+公开包首次启动会准备 QQ 登录组件，并打开班讯首页。在首页点「比赛」或「日程」后扫码。默认只在电脑上处理通知。点击「连接手机」后，可以在同一 Wi-Fi 下的手机浏览器中扫码查看和处理通知。退出电脑端后连接结束。
 
 ## 从源码启动
 
@@ -23,10 +23,13 @@ py -3 -m venv .venv
 | 选群、读取进度、确认通知 | [workflow.py](workflow.py) |
 | 从群消息识别比赛、日程和日期 | [notices.py](notices.py) |
 | 通知的日期筛选、排序和过期规则 | [notice-dates.js](assets/notice-dates.js) |
-| 通知页面 | [index.html](index.html)、[app.js](assets/app.js)、[style.css](assets/style.css) |
+| 首页和通知页面 | [index.html](index.html)、[本周安排](assets/agenda.js)、[app.js](assets/app.js)、[style.css](assets/style.css) |
+| 校园插画和雪山湖景切换 | [background.js](assets/background.js)、[campus.png](assets/campus.png)、[lake.png](assets/lake.png) |
 | 本机组件导入、启用和保存 | [components.py](components.py)、[components.js](assets/components.js) |
+| 安卓浏览器连接和通知同步 | [phone_link.py](phone_link.py)、[phone.html](phone.html)、[phone.js](assets/phone.js) |
+| 导入学校 Excel 课表 | [课程表组件](timetable/index.html)、[课表解析](timetable/parser.js) |
 
-制作独立组件可参阅[组件开发说明](组件开发.md)。页面脚本和样式放在 `assets`，被页面引用后即可使用，打包时会自动收录该目录的 `.js` 和 `.css`。
+制作独立组件可参阅[组件开发说明](组件开发.md)。页面脚本、样式和插图放在 `assets`。打包时会自动收录该目录的 `.js`、`.css` 和 `.png`。
 
 ## 打包
 
@@ -37,3 +40,7 @@ py -3 -X utf8 windows\build-oneclick.py "现有完整包.zip" "班讯-Windows-�
 ```
 
 省略 `--full` 可生成首次启动时下载 NapCat 的公开包。打包脚本会校验所复用文件，并读取本次源码。解压新包后，分别检查扫码和番茄钟。
+
+手机连接二维码使用 [qrcode-generator 2.0.4](https://github.com/kazuhikoarase/qrcode-generator)，随包附有 [MIT 许可证](qrcode-LICENSE.txt)。
+
+课程表组件通过 [SheetJS Community Edition 0.20.3](https://docs.sheetjs.com/docs/getting-started/installation/standalone/) 读取 .xls 和 .xlsx。版本、校验值和许可见 [SheetJS 来源说明](timetable/sheetjs-source.md)。课程表在本机组件中解析并保存。

@@ -3,37 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>QQ群比赛与日程</title>
+  <title>班讯 | 比赛与日程</title>
+  <link rel="icon" href="/assets/plane.png">
+  <script src="/assets/background.js"></script>
   <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/qrcode.js" defer></script>
   <script type="module" src="/assets/app.js"></script>
   <script type="module" src="/assets/components.js"></script>
+  <script type="module" src="/assets/phone-connect.js"></script>
 </head>
 <body>
   <header class="top">
     <div class="shell top-inner">
       <div class="brand">
         <button id="back-page" class="subtle back-page" type="button" aria-label="返回上一页" title="返回上一页" hidden>←</button>
+        <img src="/assets/plane.png" width="38" height="38" alt="">
         <span>班讯</span>
       </div>
       <div class="top-actions">
+        <button id="switch-background" class="subtle" type="button" aria-label="切换背景"><span>切换</span>背景</button>
         <button id="manage-components" class="subtle" type="button">组件管理</button>
+        <button id="connect-phone" class="subtle" type="button">连接手机</button>
         <button id="stop" class="subtle" type="button">退出程序</button>
       </div>
     </div>
   </header>
   <p id="component-message" class="shell home-message" role="status" hidden></p>
   <main class="shell component-home" id="component-home" aria-labelledby="home-title">
-    <h1 id="home-title" class="sr-only" tabindex="-1">班讯首页</h1>
+    <section class="agenda surface" aria-labelledby="home-title">
+      <div class="agenda-head">
+        <div>
+          <p id="home-date"></p>
+          <h1 id="home-title" tabindex="-1">今天的安排</h1>
+        </div>
+        <img class="mascot" src="/assets/star.png" width="114" height="72" alt="">
+      </div>
+      <div id="home-week" role="group" aria-label="本周安排"></div>
+      <div id="home-events" aria-live="polite"></div>
+      <button id="home-review" class="primary" type="button">查看群通知</button>
+    </section>
     <div id="component-grid" class="component-grid">
-      <button id="open-competition" class="module-tile competition-tile" type="button">
-        <span class="tile-icon" aria-hidden="true">赛</span><span>比赛</span>
+      <button id="open-competition" class="module-tile competition-tile" type="button" aria-label="比赛" aria-describedby="competition-count">
+        <img class="tile-icon" src="/assets/trophy.png" alt="">
+        <span>比赛</span><small id="competition-count" aria-hidden="true">查看比赛通知</small>
       </button>
-      <button id="open-schedule" class="module-tile schedule-tile" type="button">
-        <span class="tile-icon" aria-hidden="true">日</span><span>日程</span>
+      <button id="open-schedule" class="module-tile schedule-tile" type="button" aria-label="日程" aria-describedby="schedule-count">
+        <img class="tile-icon" src="/assets/calendar.png" alt="">
+        <span>日程</span><small id="schedule-count" aria-hidden="true">查看日常安排</small>
       </button>
       <div id="component-shortcuts"></div>
       <button id="add-component" class="module-tile add-tile" type="button" aria-label="添加组件">
-        <span class="tile-icon" aria-hidden="true">+</span><span>添加组件</span>
+        <span aria-hidden="true">＋</span>添加组件
       </button>
     </div>
   </main>
@@ -63,13 +83,13 @@
       <ul id="scan-groups" class="coverage"></ul>
     </section>
 
-    <section id="results" aria-label="通知结果" hidden>
-      <div id="review-view">
+    <section id="results" class="results-workspace" aria-label="通知结果" hidden>
+      <div id="review-view" class="surface">
       <div class="section-title">
         <div><h1 id="results-title" tabindex="-1">查看通知</h1><p id="result-status"></p></div>
         <div class="result-actions">
           <button id="change-groups" class="secondary" type="button">重新选群</button>
-          <button id="finish-review" class="primary" type="button" aria-describedby="selection-status" disabled>确认</button>
+          <button id="show-timeline" class="secondary timeline-jump" type="button">查看时间线</button>
         </div>
       </div>
       <p id="selection-status" class="selection-status quiet" role="status"></p>
@@ -94,35 +114,33 @@
           <p class="date-error" role="status" id="event-error" hidden></p>
         </div>
       </div>
-      <p id="decision-feedback" class="quiet decision-feedback" role="status" hidden></p>
       <p id="no-notices" class="surface empty" hidden></p>
-      <section id="confirmed-list" class="notice-list" aria-labelledby="confirmed-heading" hidden>
-        <h2 id="confirmed-heading">已确认</h2>
-        <div id="confirmed-cards" class="cards"></div>
-      </section>
       <section id="review-list" class="notice-list" aria-labelledby="review-heading" hidden>
         <h2 id="review-heading">待处理</h2>
         <div id="review-cards" class="cards"></div>
       </section>
+      <details id="confirmed-list" class="notice-list" hidden>
+        <summary id="confirmed-heading">已确认</summary>
+        <div id="confirmed-cards" class="cards"></div>
+      </details>
       <details class="surface coverage-box">
         <summary>读取范围</summary>
         <ul id="result-groups" class="coverage"></ul>
         <p class="quiet">这里显示 QQ 本次提供的消息。图片和附件请回群查看。</p>
       </details>
       </div>
-      <section id="plan-view" aria-labelledby="plan-title" hidden>
-        <div class="section-title">
-          <div><h1 id="plan-title" tabindex="-1">已确认清单</h1><p id="plan-count"></p></div>
-          <button id="back-to-review" class="secondary" type="button">返回通知</button>
+      <aside id="plan-view" class="confirmed-timeline surface" aria-labelledby="plan-title">
+        <div class="timeline-header">
+          <div><h2 id="plan-title" tabindex="-1">已确认时间线</h2><p id="plan-count" class="quiet"></p></div>
+          <button id="back-to-review" class="subtle timeline-jump" type="button">返回通知</button>
         </div>
-        <details id="pending-reminder" class="pending-reminder" hidden>
-          <summary><span id="pending-count"></span><span class="reminder-action">查看通知</span></summary>
-          <div id="pending-cards" class="cards"></div>
-        </details>
-        <ol id="plan-list" class="plan-list surface" aria-label="按时间排列的通知"></ol>
-        <p id="plan-empty" class="surface empty" hidden>暂时没有已确认的通知。</p>
-      </section>
-      <p class="course-note quiet">课程表功能待开发。</p>
+        <ol id="plan-list" class="plan-list" aria-label="按时间排列的比赛和日程" hidden></ol>
+        <p id="plan-empty" class="timeline-empty quiet">确认通知后，会在这里按时间显示。</p>
+      </aside>
+      <div id="decision-feedback" class="decision-feedback" hidden>
+        <span id="decision-text" role="status"></span>
+        <button type="button" id="undo" hidden>撤销</button>
+      </div>
     </section>
   </main>
 
@@ -134,7 +152,6 @@
     <div id="component-catalog" class="surface component-catalog">
       <div class="component-row"><strong>QQ 通知</strong><span class="quiet">内置</span></div>
       <div id="installed-components"></div>
-      <div class="component-row"><strong>课程表导入</strong><span class="quiet">待开发</span></div>
     </div>
   </main>
 
@@ -147,6 +164,25 @@
     </template>
   </main>
   <input id="component-file" type="file" accept=".schoolqq,.zip" hidden>
+
+  <dialog id="phone-pair" aria-labelledby="phone-pair-title">
+    <div class="detail-head">
+      <h2 id="phone-pair-title">连接手机</h2>
+      <form method="dialog"><button class="secondary">关闭</button></form>
+    </div>
+    <p>电脑和手机连同一个 Wi-Fi，用手机相机或扫码工具扫描。</p>
+    <p id="phone-pair-status" role="status" class="quiet"></p>
+    <canvas id="phone-qr" role="img" aria-label="安卓连接二维码" hidden></canvas>
+    <label id="phone-network-label" hidden>电脑网络地址
+      <select id="phone-network"></select>
+    </label>
+    <label for="phone-url" class="sr-only">手机连接链接</label>
+    <input id="phone-url" type="text" readonly hidden>
+    <footer class="dialog-actions">
+      <button id="disconnect-phone" class="secondary" type="button" hidden>断开手机</button>
+      <button id="renew-phone-code" class="primary" type="button">生成新码</button>
+    </footer>
+  </dialog>
 
   <dialog id="component-confirm" aria-labelledby="component-confirm-title">
     <form method="dialog">

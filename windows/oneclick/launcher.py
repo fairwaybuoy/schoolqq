@@ -12,7 +12,6 @@ import time
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
-from typing import Literal
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -26,8 +25,9 @@ sys.path.insert(0, str(ASSISTANT))
 
 from windows.oneclick.components import ComponentStore, add_component_routes
 from windows.oneclick.napcat import NapCat
+from windows.oneclick.phone_link import PhoneLink, add_phone_controls
 from windows.oneclick.runtime_setup import prepare_runtime
-from windows.oneclick.workflow import Workflow
+from windows.oneclick.workflow import Decision, Workflow
 
 class Selection(BaseModel):
     group_ids: list[str]
@@ -40,11 +40,6 @@ class Selection(BaseModel):
         if value is not None and not (isinstance(value, str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', value)):
             raise ValueError('请选择有效日期。')
         return value
-
-
-class Decision(BaseModel):
-    value: Literal['confirmed', 'incomplete', 'dismissed']
-    expected: Literal['pending', 'confirmed', 'incomplete', 'dismissed']
 
 
 def create_app(flow, server_token, address, shutdown):
@@ -167,7 +162,9 @@ def main():
             bridge_ready = threading.Event()
             flow = Workflow(napcat, bridge_ready)
             app = create_app(flow, key, address, lambda: setattr(server, 'should_exit', True))
-            add_component_routes(app, ComponentStore(local / 'plugins.sqlite3', HERE / 'pomodoro'))
+            phone = PhoneLink(flow)
+            add_phone_controls(app, phone)
+            add_component_routes(app, ComponentStore(local / 'plugins.sqlite3', HERE / 'pomodoro', HERE / 'timetable'))
             server = uvicorn.Server(uvicorn.Config(
                 app, host='127.0.0.1', port=port, http='h11', ws='none',
                 log_level='warning', access_log=False, proxy_headers=False,
@@ -209,6 +206,7 @@ def main():
                 if browser_error.is_set():
                     raise RuntimeError('打不开浏览器。请设置默认浏览器后重新启动。')
             finally:
+                phone.stop()
                 flow.stop.set()
                 with starting:
                     napcat.close()
